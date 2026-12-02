@@ -12,7 +12,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "posthog-js": "1.455.2"
+    "posthog-js": "1.455.4"
   },
   "devDependencies": {
     "typescript": "catalog:",
