@@ -13,7 +13,7 @@ packages:
 catalog:
   "@biomejs/biome": 2.6.8
   "@commitlint/cli": 21.2.4
-  "@hussmartinez/sdk-config": 0.13.8
+  "@hussmartinez/sdk-config": 0.13.9
   "@hussmartinez/sdk-core": 0.4.9
   "@hussmartinez/ui": 0.17.1
   "@typescript-eslint/parser": 8.73.0
