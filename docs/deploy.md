@@ -23,6 +23,21 @@ Every app's Worker is connected to this repository with the same settings. Only 
 - **Watch paths use `*`, not `**`.** Cloudflare's watch paths take `*` at the start or end of a rule, matching any characters, slashes included; `**` isn't documented. `package.json` and `pnpm-workspace.yaml` are static paths from the repository's root, so they match only the root files.
 - **The app's route is in its `wrangler.jsonc`.** The domain appears there and in the app's `src/app.config.ts`, and nowhere else ([ADR 0001](adr/0001-one-repository-and-its-layout.md)).
 
+### The tools site, `apps/hub`
+
+The site on the apex domain ([ADR 0013](adr/0013-a-site-of-browser-tools-on-the-apex-domain.md)) is connected the same way, with these values:
+
+| Setting           | Value                                                               |
+| ----------------- | ------------------------------------------------------------------- |
+| Worker            | `forfreedom-home`                                                   |
+| Build command     | `pnpm --filter @editor-apps/hub run build`                          |
+| Deploy command    | `pnpm --filter @editor-apps/hub run deploy`                         |
+| Build watch paths | `apps/hub/*`, `packages/*`, `pnpm-workspace.yaml`, `package.json`   |
+| Build variables   | none: the site has no analytics                                     |
+
+- **It has a build command now.** Its first draft was a static page with none; the site is built with Astro, whose `build` runs `astro check` and then `astro build` into `apps/hub/dist`, which `wrangler.jsonc` serves.
+- **Its watch paths are the editors'.** The build reads build-config's policy builder and the catalog's ui and React, so a change to either must redeploy the site too.
+
 ## What redeploys
 
 | A merge that changes                                           | Redeploys |
@@ -45,7 +60,7 @@ pnpm install --frozen-lockfile
 pnpm verify
 ```
 
-`pnpm verify` runs Biome, the typecheck, the unit tests and the repository's own checks. Each app's browser test runs in the pinned image of `ci/Dockerfile`, which needs Docker and a build of the app:
+`pnpm verify` runs Biome, the typecheck, the unit tests and the repository's own checks. Each app's browser test runs in the pinned image of `ci/Dockerfile`, which needs Docker and a build of the app. The editors' tests serve the build with `vite preview`; the hub's, with its own `preview/serve.ts`, which applies `dist/_headers` as Cloudflare does:
 
 ```sh
 pnpm --filter @editor-apps/<app> run build

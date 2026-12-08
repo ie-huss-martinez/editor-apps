@@ -1,0 +1,22 @@
+{
+  "extends": "astro/tsconfigs/strict",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "allowImportingTsExtensions": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "types": ["@editor-apps/build-config/client"]
+  },
+  "include": [
+    ".astro/types.d.ts",
+    "src",
+    "astro.config.ts",
+    "headers.ts",
+    "sdk-assets.ts",
+    "vitest.config.ts",
+    "playwright.config.ts",
+    "preview",
+    "e2e"
+  ],
+  "exclude": ["dist"]
+}

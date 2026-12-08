@@ -1,0 +1,199 @@
+/*
+ * The site's own layout, on ui's tokens only, so the brand theme and light
+ * or dark, from the system's setting, apply. Classes start with app-, so
+ * they never meet ui's hm- classes.
+ */
+body {
+  display: flex;
+  flex-direction: column;
+  /* stylelint-disable-next-line hm/no-literal-values -- WCAG reflow's narrowest viewport. */
+  min-inline-size: 320px;
+  /* stylelint-disable-next-line hm/no-literal-values -- the whole visible viewport, so the footer sits at its foot. */
+  min-block-size: 100dvh;
+  margin: 0;
+  background: var(--hm-color-bg);
+  color: var(--hm-color-text);
+  font-family: var(--hm-font-family);
+  font-size: var(--hm-font-size-body);
+  line-height: var(--hm-line-height-body);
+  overflow-wrap: anywhere;
+}
+
+a {
+  color: var(--hm-color-accent-text);
+}
+
+a:focus-visible,
+input:focus-visible {
+  outline: var(--hm-focus-ring);
+  outline-offset: var(--hm-focus-ring-offset);
+}
+
+/* Off screen until it's focused, then over the header's start. */
+.app-skip {
+  position: fixed;
+  inset-block-start: var(--hm-inset-tight);
+  inset-inline-start: var(--hm-inset-tight);
+  z-index: var(--hm-z-raised);
+  padding: var(--hm-inset-tight) var(--hm-inset-normal);
+  border-radius: var(--hm-radius-control);
+  background: var(--hm-color-accent);
+  color: var(--hm-color-on-accent);
+  transform: translateY(-200%);
+}
+
+.app-skip:focus-visible {
+  transform: none;
+}
+
+.app-site-header,
+.app-site-footer {
+  padding: var(--hm-inset-normal) var(--hm-inset-loose);
+  background: var(--hm-color-surface);
+}
+
+.app-site-header {
+  border-block-end: var(--hm-border-width) solid var(--hm-color-border);
+}
+
+.app-site-name {
+  font-weight: var(--hm-font-weight-strong);
+  text-decoration: none;
+}
+
+.app-site-main {
+  flex: 1;
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: var(--hm-surface-width-large);
+  margin-inline: auto;
+  padding: var(--hm-inset-loose);
+}
+
+.app-site-main:focus {
+  outline: none;
+}
+
+.app-site-footer {
+  border-block-start: var(--hm-border-width) solid var(--hm-color-border);
+  color: var(--hm-color-text-muted);
+  font-size: var(--hm-font-size-small);
+}
+
+/* In line with the main column's text. */
+.app-site-footer p {
+  max-inline-size: calc(var(--hm-surface-width-large) - 2 * var(--hm-inset-loose));
+  margin: var(--hm-space-1) auto;
+}
+
+.app-lede,
+.app-tool-about,
+.app-tool-hint {
+  color: var(--hm-color-text-muted);
+}
+
+.app-breadcrumb {
+  font-size: var(--hm-font-size-small);
+}
+
+/* The home page's search, which search.ts shows. */
+.app-search-label {
+  display: block;
+  margin-block-end: var(--hm-space-1);
+  font-weight: var(--hm-font-weight-strong);
+}
+
+.app-search-input {
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: var(--hm-surface-width-medium);
+  min-block-size: var(--hm-control-height);
+  padding-inline: var(--hm-control-padding-x);
+  border: var(--hm-border-width) solid var(--hm-color-border-strong);
+  border-radius: var(--hm-radius-control);
+  background: var(--hm-color-control);
+  color: var(--hm-color-text);
+  font: inherit;
+}
+
+.app-search-status {
+  color: var(--hm-color-text-muted);
+}
+
+.app-tool-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--hm-sidebar-width)), 1fr));
+  gap: var(--hm-gap-loose);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.app-tool-card {
+  display: grid;
+  gap: var(--hm-gap-tight);
+  block-size: 100%;
+  box-sizing: border-box;
+  padding: var(--hm-inset-loose);
+  border: var(--hm-border-width) solid var(--hm-color-border);
+  border-radius: var(--hm-radius-surface);
+  background: var(--hm-color-surface);
+  color: var(--hm-color-text);
+  text-decoration: none;
+}
+
+.app-tool-card:hover {
+  border-color: var(--hm-color-accent);
+}
+
+.app-tool-card-name {
+  color: var(--hm-color-accent-text);
+  font-weight: var(--hm-font-weight-strong);
+}
+
+.app-tool-card-line {
+  color: var(--hm-color-text-muted);
+}
+
+/* The tools (src/tools). */
+.app-tool-form {
+  display: grid;
+  /* One column no wider than the page, whatever a field's natural width. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--hm-gap-normal);
+}
+
+.app-tool-error {
+  color: var(--hm-color-danger-text);
+}
+
+.app-tool-hint {
+  margin: 0;
+}
+
+.app-pdf-file {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hm-gap-tight);
+  margin: 0;
+}
+
+.app-pdf-file-name {
+  font-weight: var(--hm-font-weight-strong);
+}
+
+.app-pdf-file-pages,
+.app-pdf-editor-link {
+  color: var(--hm-color-text-muted);
+}
+
+.app-pdf-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hm-gap-normal);
+}
+
+.app-pdf-download,
+.app-pdf-editor-link {
+  margin: 0;
+}

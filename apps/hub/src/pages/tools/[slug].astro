@@ -1,0 +1,36 @@
+---
+import { appConfig } from "../../app.config.ts";
+import { TOOL_COMPONENTS } from "../../catalog/components.ts";
+import { TOOLS, type Tool } from "../../catalog/tools.ts";
+import Base from "../../layouts/Base.astro";
+
+export function getStaticPaths() {
+  return TOOLS.map((tool) => ({ params: { slug: tool.slug }, props: { tool } }));
+}
+
+interface Props {
+  tool: Tool;
+}
+const { tool } = Astro.props;
+const Component = TOOL_COMPONENTS[tool.slug];
+if (!Component)
+  throw new Error(`The catalogue's ${tool.slug} has no src/tools/${tool.slug}/Tool.tsx.`);
+---
+
+<Base title={`${tool.name} | ${appConfig.title}`} description={`${tool.line} Free, in your browser: nothing is uploaded.`}>
+  <nav class="app-breadcrumb" aria-label="Breadcrumb">
+    <a href="/">All tools</a>
+  </nav>
+  <h1>{tool.name}</h1>
+  <p class="app-lede">{tool.line}</p>
+  <noscript>
+    <p class="app-tool-error">This tool runs in your browser, so it needs JavaScript turned on.</p>
+  </noscript>
+  {/* Rendered here at build time, and hydrated by mount.ts, a script file. */}
+  <div id="app-tool-root" data-tool={tool.slug}>
+    <Component />
+  </div>
+  <p class="app-tool-about">{tool.about}</p>
+</Base>
+
+<script src="../../mount.ts"></script>

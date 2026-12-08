@@ -1,0 +1,93 @@
+/**
+ * What the PDF tools share and can check without a browser: reading a list
+ * of pages a person typed, and naming the file a tool makes.
+ */
+
+export type PageList =
+  | { readonly ok: true; readonly pages: readonly number[] }
+  | { readonly ok: false; readonly error: string };
+
+/** Every page from `1` to `pageCount`. */
+export function allPages(pageCount: number): number[] {
+  return Array.from({ length: pageCount }, (_, index) => index + 1);
+}
+
+/**
+ * Reads the pages a person typed, such as `1-3, 7, 10-`: page numbers
+ * from 1, and ranges, with an open end for "to the last page". Commas,
+ * semicolons or spaces separate them. The pages come back once each, in the
+ * document's order, or with the reason they can't.
+ */
+export function parsePageList(text: string, pageCount: number): PageList {
+  const parts = text
+    .trim()
+    // "1 - 3" and "1–3" are ranges too.
+    .replace(/\s*[-–]\s*/g, "-")
+    .split(/[\s,;]+/)
+    .filter(Boolean);
+  if (parts.length === 0) return { ok: false, error: "Enter the pages, such as 1-3, 7." };
+  const pages = new Set<number>();
+  for (const part of parts) {
+    const match = /^(\d+)?(-)?(\d+)?$/.exec(part);
+    if (!match || (!match[1] && !match[3]) || (!match[2] && !match[1])) {
+      return { ok: false, error: `“${part}” isn't a page or a range, such as 3 or 1-5.` };
+    }
+    const first = match[1] ? Number(match[1]) : 1;
+    const last = match[2] ? (match[3] ? Number(match[3]) : pageCount) : first;
+    for (const page of [first, last]) {
+      if (page < 1 || page > pageCount) {
+        return {
+          ok: false,
+          error: `There's no page ${page}: this PDF has ${pageCountText(pageCount)}.`,
+        };
+      }
+    }
+    if (first > last) {
+      return { ok: false, error: `“${part}” goes backwards: write it as ${last}-${first}.` };
+    }
+    for (let page = first; page <= last; page += 1) pages.add(page);
+  }
+  return { ok: true, pages: [...pages].sort((a, b) => a - b) };
+}
+
+/** Pages as a person would write them, such as `1-3, 7`. */
+export function describePages(pages: readonly number[]): string {
+  const runs: string[] = [];
+  let start: number | undefined;
+  let previous: number | undefined;
+  const close = () => {
+    if (start === undefined || previous === undefined) return;
+    runs.push(start === previous ? `${start}` : `${start}-${previous}`);
+  };
+  for (const page of pages) {
+    if (previous === undefined || page !== previous + 1) {
+      close();
+      start = page;
+    }
+    previous = page;
+  }
+  close();
+  return runs.join(", ");
+}
+
+/** "1 page", "12 pages". */
+export function pageCountText(count: number): string {
+  return `${count.toLocaleString("en")} ${count === 1 ? "page" : "pages"}`;
+}
+
+/**
+ * The name of a file a tool makes from another, such as `report-rotated.pdf`
+ * from `report.pdf`. The name comes from the person's file, so it's cleaned
+ * to one short name, with no path or control characters.
+ */
+export function outputName(sourceName: string, suffix: string): string {
+  const base = sourceName
+    .replace(/\.pdf$/i, "")
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: removing them is the point.
+    .replace(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069/\\:*?"<>|]+/g, " ")
+    .trim()
+    .replace(/^\.+/, "")
+    .slice(0, 100)
+    .trim();
+  return `${base || "document"}-${suffix}.pdf`;
+}

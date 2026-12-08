@@ -1,6 +1,19 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "extends": ["@hussmartinez/sdk-config/biome"],
-  "files": { "includes": ["**", "!pnpm-lock.yaml"] },
-  "linter": { "domains": { "react": "recommended" } }
+  "files": { "includes": ["**", "!pnpm-lock.yaml", "!**/.astro"] },
+  "linter": { "domains": { "react": "recommended" } },
+  "overrides": [
+    {
+      "includes": ["**/*.astro"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noUnusedImports": "off",
+            "noUnusedVariables": "off"
+          }
+        }
+      }
+    }
+  ]
 }
