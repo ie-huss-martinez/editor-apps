@@ -96,8 +96,3 @@ export function errorText(error: unknown): string {
   }
   return messages.error(error);
 }
-
-/** Whether the work was stopped on purpose, such as by leaving the page. */
-export function isAborted(error: unknown): boolean {
-  return isPdfError(error, "ABORTED");
-}
