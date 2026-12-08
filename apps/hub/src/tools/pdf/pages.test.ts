@@ -10,6 +10,14 @@ import {
 } from "./pages.ts";
 
 describe("parsePageList", () => {
+  it("reads long pasted text in linear time", () => {
+    // Both took over a second with the earlier, backtracking patterns.
+    const started = performance.now();
+    expect(parsePageList(`1${" ".repeat(40_000)}2`, 10)).toEqual({ ok: true, pages: [1, 2] });
+    expect(parsePageList(`${"1".repeat(10_000)}x`, 10).ok).toBe(false);
+    expect(performance.now() - started).toBeLessThan(200);
+  });
+
   it("reads pages and ranges, once each, in the document's order", () => {
     expect(parsePageList("7, 1-3, 2", 10)).toEqual({ ok: true, pages: [1, 2, 3, 7] });
   });

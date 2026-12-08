@@ -22,7 +22,25 @@ function Hydrated({ children }: { readonly children: ReactNode }): ReactNode {
   return children;
 }
 
+/**
+ * Says, above the tool, that it couldn't start, such as when its code
+ * didn't load on a dropped connection: the form the build rendered would
+ * otherwise sit there and do nothing.
+ */
+function showLoadError(tool: HTMLElement): void {
+  const message = document.createElement("p");
+  message.className = "app-tool-error";
+  message.setAttribute("role", "alert");
+  message.textContent = "This tool couldn't load. Check the connection, then reload the page.";
+  tool.before(message);
+}
+
 if (root && load) {
-  const { default: Tool }: { default: ComponentType } = await load();
-  hydrateRoot(root, createElement(Hydrated, null, createElement(Tool)));
+  let Tool: ComponentType | undefined;
+  try {
+    ({ default: Tool } = await load());
+  } catch {
+    showLoadError(root);
+  }
+  if (Tool) hydrateRoot(root, createElement(Hydrated, null, createElement(Tool)));
 }

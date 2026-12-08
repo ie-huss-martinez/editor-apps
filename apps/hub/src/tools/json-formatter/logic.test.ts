@@ -22,6 +22,32 @@ describe("formatJson", () => {
     expect(formatJson('"text"', "2")).toEqual({ ok: true, text: '"text"' });
   });
 
+  it("lays nested and empty objects and arrays out as JSON.stringify does", () => {
+    const nested = '{"a":{},"b":[],"c":[{"d":[1,{"e":null}]}, [ ]],"f":"x"}';
+    for (const indent of ["2", "4", "tab", "min"] as const) {
+      const space = indent === "tab" ? "\t" : indent === "min" ? undefined : Number(indent);
+      expect(formatJson(nested, indent), indent).toEqual({
+        ok: true,
+        text: JSON.stringify(JSON.parse(nested), null, space),
+      });
+    }
+  });
+
+  it("keeps every number, string and key as written, where a parsed value wouldn't", () => {
+    expect(formatJson('{"id": 9007199254740993, "big": 1e400, "zero": -0.0}', "min")).toEqual({
+      ok: true,
+      text: '{"id":9007199254740993,"big":1e400,"zero":-0.0}',
+    });
+    expect(formatJson('["caf\\u00e9", "a\\"b, c:{}", "\\/"]', "min")).toEqual({
+      ok: true,
+      text: '["caf\\u00e9","a\\"b, c:{}","\\/"]',
+    });
+    expect(formatJson('{"a": 1, "a": 2}', "2")).toEqual({
+      ok: true,
+      text: '{\n  "a": 1,\n  "a": 2\n}',
+    });
+  });
+
   it("gives nothing for nothing, or only spaces", () => {
     expect(formatJson("", "2")).toEqual({ ok: true, text: "" });
     expect(formatJson(" \n\t", "2")).toEqual({ ok: true, text: "" });

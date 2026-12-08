@@ -146,6 +146,19 @@ test("the home page's search filters the cards as you type, and says how many ma
   await expect(status).toHaveText("");
 });
 
+test("a tool whose code can't load says so, with what to do", async ({ page, problems }) => {
+  await page.route(/\/_astro\/tool-json-formatter\.[\w-]+\.js$/, (route) => route.abort());
+  await page.goto(toolPath("json-formatter"));
+  await expect(page.getByRole("alert")).toHaveText(
+    "This tool couldn't load. Check the connection, then reload the page.",
+  );
+  await expect(page.locator("#app-tool-root")).not.toHaveAttribute("data-hydrated", "");
+  // The blocked request, and any console line about it, are this test's doing.
+  const expected = (error: string) => /tool-json-formatter|Failed to load|ERR_FAILED/.test(error);
+  expect(problems.errors.some(expected)).toBe(true);
+  problems.errors.splice(0, problems.errors.length, ...problems.errors.filter((e) => !expected(e)));
+});
+
 test("each page has its landmarks, a skip link to its content, and the footer's promise", async ({
   page,
 }) => {

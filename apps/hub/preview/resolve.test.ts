@@ -49,6 +49,15 @@ describe("resolvePath", () => {
     }
   });
 
+  it("puts no control character in a redirect's address", () => {
+    // `/%0A%2F..%2Ftools%2Fmerge-pdf`, decoded: the line break would make
+    // Node refuse the header and drop the server.
+    expect(resolvePath(root, "/\n/../tools/merge-pdf")).toEqual({
+      kind: "redirect",
+      location: "/%0A/../tools/merge-pdf/",
+    });
+  });
+
   it("never serves Cloudflare's configuration files", () => {
     for (const pathname of ["/_headers", "//_headers", "/_redirects", "/tools/../_headers"]) {
       expect(resolvePath(root, pathname), pathname).toEqual({ kind: "missing" });

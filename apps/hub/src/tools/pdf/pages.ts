@@ -21,14 +21,20 @@ export function allPages(pageCount: number): number[] {
 export function parsePageList(text: string, pageCount: number): PageList {
   const parts = text
     .trim()
+    // One space for any run first, so the next step is linear: with \s*
+    // on both sides of the dash, a long run of spaces is scanned again
+    // from each of its positions.
+    .replace(/\s+/g, " ")
     // "1 - 3" and "1–3" are ranges too.
-    .replace(/\s*[-–]\s*/g, "-")
+    .replace(/ ?[-–] ?/g, "-")
     .split(/[\s,;]+/)
     .filter(Boolean);
   if (parts.length === 0) return { ok: false, error: "Enter the pages, such as 1-3, 7." };
   const pages = new Set<number>();
   for (const part of parts) {
-    const match = /^(\d+)?(-)?(\d+)?$/.exec(part);
+    // The second number only after a dash, so a long run of digits can't
+    // be split between two groups in every way before it's refused.
+    const match = /^(\d+)?(?:(-)(\d+)?)?$/.exec(part);
     if (!match || (!match[1] && !match[3]) || (!match[2] && !match[1])) {
       return { ok: false, error: `“${part}” isn't a page or a range, such as 3 or 1-5.` };
     }
