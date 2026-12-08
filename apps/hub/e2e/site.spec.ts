@@ -49,7 +49,7 @@ for (const path of ["/", toolPath("merge-pdf")]) {
     expect(policy).toMatch(/(^|; )style-src 'self'(;|$)/);
     expectPolicyOrigins(headers, "script-src", []);
     expectPolicyOrigins(headers, "connect-src", []);
-    // The tools show no images: not even blob: or data: ones.
+    // No blob: or data: images: the image tools draw their previews on a canvas.
     expectPolicyOrigins(headers, "img-src", []);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   });
@@ -227,6 +227,7 @@ test("the sitemap lists the home page and every tool, and robots.txt points to i
   expect(robots).toContain(`Sitemap: ${new URL("sitemap.xml", appConfig.url).href}`);
 
   await expectThirdPartyLicenses(page, "@hussmartinez/pdf-sdk");
+  await expectThirdPartyLicenses(page, "@hussmartinez/image-sdk");
 });
 
 /** The site's own scripts a page loaded, by file name without its hash. */
@@ -254,11 +255,12 @@ test("a page loads only its own code", async ({ page, problems }) => {
       loaded.filter((name) => name.startsWith("tool-")),
       slug,
     ).toEqual([`tool-${slug}`]);
-    // The PDF SDK loads only once a file is chosen, and never for another kind of tool.
+    // The SDKs load only once a file is chosen: pdf-sdk's core is the PDF
+    // tools' `sdk` chunk, and image-sdk's the image tools' `engine`.
     expect(
-      loaded.filter((name) => name === "sdk"),
+      loaded.filter((name) => name === "sdk" || name === "engine"),
       `${slug} (${category})`,
     ).toEqual([]);
   }
-  expect(problems.requests.filter((url) => url.includes("/pdf-sdk/"))).toEqual([]);
+  expect(problems.requests.filter((url) => /\/(pdf|image)-sdk\//.test(url))).toEqual([]);
 });

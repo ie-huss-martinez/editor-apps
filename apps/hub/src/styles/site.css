@@ -19,7 +19,13 @@ body {
   overflow-wrap: anywhere;
 }
 
-a {
+/*
+ * Text links: those with no class. A link with one colours itself, and ui's
+ * button links, such as a tool's Download, are styled in ui's cascade
+ * layers, which this unlayered sheet would otherwise override, colouring
+ * their text as the button.
+ */
+a:not([class]) {
   color: var(--hm-color-accent-text);
 }
 
@@ -57,6 +63,7 @@ input:focus-visible {
 }
 
 .app-site-name {
+  color: var(--hm-color-accent-text);
   font-weight: var(--hm-font-weight-strong);
   text-decoration: none;
 }
@@ -171,29 +178,94 @@ input:focus-visible {
   margin: 0;
 }
 
-.app-pdf-file {
+.app-pdf-file,
+.app-file {
   display: flex;
   flex-wrap: wrap;
   gap: var(--hm-gap-tight);
   margin: 0;
 }
 
-.app-pdf-file-name {
+.app-pdf-file-name,
+.app-file-name {
   font-weight: var(--hm-font-weight-strong);
 }
 
 .app-pdf-file-pages,
-.app-pdf-editor-link {
+.app-pdf-editor-link,
+.app-file-details,
+.app-tool-editor-link {
   color: var(--hm-color-text-muted);
 }
 
-.app-pdf-actions {
+.app-pdf-actions,
+.app-tool-actions,
+.app-size-fields {
   display: flex;
   flex-wrap: wrap;
   gap: var(--hm-gap-normal);
 }
 
 .app-pdf-download,
-.app-pdf-editor-link {
+.app-pdf-editor-link,
+.app-tool-download,
+.app-tool-editor-link {
   margin: 0;
+}
+
+/*
+ * An image's preview, drawn on a canvas at its own size: scaled down to the
+ * column's width, and to most of the window's height, keeping its
+ * proportions.
+ */
+.app-image-canvas {
+  display: block;
+  justify-self: start;
+  max-inline-size: 100%;
+  /* stylelint-disable-next-line hm/no-literal-values -- most of the window, so the whole image shows with the fields below it in reach. */
+  max-block-size: 70dvh;
+  inline-size: auto;
+  block-size: auto;
+  outline: var(--hm-border-width) solid var(--hm-color-border);
+}
+
+/* Where a drag marks a region: the page doesn't scroll under a finger on it. */
+.app-image-stage {
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.app-region-fields {
+  display: grid;
+  grid-template-columns: repeat(
+      auto-fill,
+      minmax(min(100%, calc(var(--hm-sidebar-width) / 2)), 1fr)
+    );
+  gap: var(--hm-gap-normal);
+  margin: 0;
+  padding: var(--hm-inset-normal);
+  border: var(--hm-border-width) solid var(--hm-color-border);
+  border-radius: var(--hm-radius-surface);
+}
+
+.app-region-fields legend {
+  padding-inline: var(--hm-space-1);
+  font-weight: var(--hm-font-weight-strong);
+}
+
+.app-region-fields .app-tool-hint {
+  grid-column: 1 / -1;
+}
+
+.app-region-list {
+  display: grid;
+  gap: var(--hm-gap-tight);
+  margin: 0;
+}
+
+.app-region-item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hm-gap-normal);
+  align-items: center;
 }

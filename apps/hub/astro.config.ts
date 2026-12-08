@@ -4,15 +4,19 @@ import { sdkPackageAssets, themeStylesheet } from "@editor-apps/build-config/vit
 import { themeToCss } from "@hussmartinez/ui";
 import { defineConfig } from "astro/config";
 import { responseHeaders } from "./headers.ts";
-import { selfHostedSdk } from "./sdk-assets.ts";
+import { selfHostedSdks } from "./sdk-assets.ts";
 import { appConfig } from "./src/app.config.ts";
 import { brandTheme } from "./src/theme.ts";
 
-// The PDF tools run pdf-sdk's headless core, whose workers, WebAssembly and
-// data files are served from the site's own origin, under the SDK's version.
+// The PDF tools run pdf-sdk's headless core, and the image tools
+// image-sdk's, whose workers, WebAssembly and data files are served from the
+// site's own origin, each under its SDK's version.
 const pdfSdk = sdkPackageAssets("@hussmartinez/pdf-sdk", import.meta.url);
+const imageSdk = sdkPackageAssets("@hussmartinez/image-sdk", import.meta.url);
 // Absolute first: a relative directory has no node_modules to find.
-const pdfSdkRoot = packageRoot(`${pdfSdk.from}/x`);
+const sdkRoots = [pdfSdk, imageSdk]
+  .map(({ from }) => packageRoot(`${from}/x`))
+  .filter((root) => root !== undefined);
 
 /** `src/tools/<slug>/Tool.tsx` → `<slug>`, for a tool's own chunk. */
 function toolSlug(moduleId: string | null | undefined): string | undefined {
@@ -25,10 +29,14 @@ export default defineConfig({
   trailingSlash: "always",
   integrations: [
     react(),
-    selfHostedSdk(pdfSdk),
+    selfHostedSdks([
+      { assets: pdfSdk, define: "__PDF_SDK_ASSETS_URL__" },
+      { assets: imageSdk, define: "__IMAGE_SDK_ASSETS_URL__" },
+    ]),
     // WebAssembly for the PDF SDK's qpdf and pdf.js decoders: nothing else is
-    // opened. The tools show no images, so img-src stays 'self'.
-    responseHeaders({ wasm: true }, [`${pdfSdk.url}*`]),
+    // opened. The image tools draw their previews on a canvas, from bitmaps
+    // the SDK decodes, so img-src stays 'self', with no blob: or data:.
+    responseHeaders({ wasm: true }, [`${pdfSdk.url}*`, `${imageSdk.url}*`]),
   ],
   build: {
     // Every stylesheet is a file: the policy allows no inline style.
@@ -57,8 +65,8 @@ export default defineConfig({
     plugins: [
       themeStylesheet(themeToCss(brandTheme)),
       // third-party-licenses.txt, from what the browser's bundle holds, and
-      // the SDK's self-hosted assets, which ship without passing through it.
-      thirdPartyLicenses(pdfSdkRoot ? [pdfSdkRoot] : []),
+      // the SDKs' self-hosted assets, which ship without passing through it.
+      thirdPartyLicenses(sdkRoots),
     ],
   },
 });
