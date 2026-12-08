@@ -19,7 +19,13 @@ body {
   overflow-wrap: anywhere;
 }
 
-a {
+/*
+ * Text links: those with no class. A link with one colours itself, and ui's
+ * button links, such as a tool's Download, are styled in ui's cascade
+ * layers, which this unlayered sheet would otherwise override, colouring
+ * their text as the button.
+ */
+a:not([class]) {
   color: var(--hm-color-accent-text);
 }
 
@@ -57,6 +63,7 @@ input:focus-visible {
 }
 
 .app-site-name {
+  color: var(--hm-color-accent-text);
   font-weight: var(--hm-font-weight-strong);
   text-decoration: none;
 }
