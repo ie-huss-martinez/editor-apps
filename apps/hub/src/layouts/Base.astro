@@ -1,0 +1,46 @@
+---
+import "@hussmartinez/ui/styles.css";
+import "virtual:theme.css";
+import "../styles/site.css";
+import { appConfig } from "../app.config.ts";
+
+interface Props {
+  /** The page's `<title>`. */
+  title: string;
+  /** Its description, for search results. */
+  description: string;
+  /** Keep the page out of search results, and give it no canonical link, such as the 404 page. */
+  noindex?: boolean;
+}
+const { title, description, noindex = false } = Astro.props;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content={description} />
+    {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>{title}</title>
+  </head>
+  <body>
+    <a class="app-skip" href="#main">Skip to content</a>
+    <header class="app-site-header">
+      <a class="app-site-name" href="/">{appConfig.title}</a>
+    </header>
+    <main id="main" class="app-site-main" tabindex="-1">
+      <slot />
+    </main>
+    <footer class="app-site-footer">
+      <p>
+        No accounts, no ads, no tracking. Files never leave your device: every tool runs in your
+        browser.
+      </p>
+      <p><a href="/third-party-licenses.txt">Third-party licences</a></p>
+    </footer>
+  </body>
+</html>

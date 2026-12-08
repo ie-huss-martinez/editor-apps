@@ -9,6 +9,7 @@
       "types": "./src/client.d.ts"
     },
     "./headers": "./src/headers.ts",
+    "./licenses": "./src/licenses.ts",
     "./playwright": "./src/playwright.ts",
     "./vite": "./src/vite.ts"
   },

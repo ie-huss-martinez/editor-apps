@@ -4,6 +4,7 @@ import { withReactLint } from "@hussmartinez/sdk-config/lint-staged";
 export default withReactLint(undefined, {
   paths: [
     "apps/audio/src",
+    "apps/hub/src",
     "apps/image/src",
     "apps/notes/src",
     "apps/pdf/src",
