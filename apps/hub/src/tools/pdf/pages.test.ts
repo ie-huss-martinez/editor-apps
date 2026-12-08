@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { allPages, describePages, outputName, pageCountText, parsePageList } from "./pages.ts";
+import {
+  allPages,
+  byteLength,
+  describePages,
+  fitBytes,
+  outputName,
+  pageCountText,
+  parsePageList,
+} from "./pages.ts";
 
 describe("parsePageList", () => {
   it("reads pages and ranges, once each, in the document's order", () => {
@@ -86,5 +94,23 @@ describe("outputName", () => {
 
   it("keeps a long name short", () => {
     expect(outputName(`${"a".repeat(500)}.pdf`, "x")).toBe(`${"a".repeat(100)}-x.pdf`);
+  });
+
+  it("keeps a name within 255 bytes, whatever its characters, cutting none in two", () => {
+    // Four bytes each in UTF-8: 100 characters would be 400 bytes.
+    const name = outputName(`${"😀".repeat(300)}.pdf`, "z".repeat(300));
+    expect(byteLength(name)).toBeLessThanOrEqual(255);
+    expect(name).toBe(`${"😀".repeat(25)}-${"z".repeat(100)}.pdf`);
+    expect(name).not.toContain("\uFFFD");
+  });
+});
+
+describe("fitBytes", () => {
+  it("cuts text to a number of bytes, between whole characters", () => {
+    expect(fitBytes("abc", 2)).toBe("ab");
+    expect(fitBytes("aé", 2)).toBe("a");
+    expect(fitBytes("aé", 3)).toBe("aé");
+    expect(fitBytes("😀😀", 7)).toBe("😀");
+    expect(fitBytes("abc", 10)).toBe("abc");
   });
 });
