@@ -47,6 +47,11 @@ describe("matches", () => {
     expect(matches("/robots.txt", "/robots.txt")).toBe(true);
     expect(matches("/robots.txt", "/robots.txt.bak")).toBe(false);
   });
+
+  it("lets * cover a line break, which a decoded path such as /a%0Ab holds", () => {
+    expect(matches("/*", "/a\nb")).toBe(true);
+    expect(matches("/_astro/*", "/_astro/a\r\n.js")).toBe(true);
+  });
 });
 
 describe("headersFor", () => {
