@@ -5,3 +5,4 @@
  */
 declare const __PDF_SDK_ASSETS_URL__: string;
 declare const __IMAGE_SDK_ASSETS_URL__: string;
+declare const __AUDIO_SDK_ASSETS_URL__: string;
