@@ -20,7 +20,13 @@ import {
   videoLimits,
   videoMessages,
 } from "@hussmartinez/video-sdk";
-import { codecName, type ExportSettings } from "./files.ts";
+import {
+  codecName,
+  type ExportSettings,
+  exportContainer,
+  TOO_SHORT_TEXT,
+  tooShort,
+} from "./files.ts";
 
 /**
  * The video tools' use of video-sdk's headless core, without its editor: a
@@ -73,6 +79,17 @@ class FileFailure extends Error {
   }
 }
 
+/**
+ * A video shorter than the SDK measures rightly (`files.ts`, `tooShort`):
+ * refused, rather than made into a file at a lower frame rate, with frames
+ * dropped.
+ */
+class TooShort extends Error {
+  constructor() {
+    super(TOO_SHORT_TEXT);
+  }
+}
+
 /** A video a person chose, open in a session of its own, ready to edit and export. */
 export interface OpenedVideo {
   readonly file: File;
@@ -110,7 +127,7 @@ export function framesPerSecond(rate: FrameRate): number {
 /**
  * Opens a file in a session of its own: checks it against the SDK's
  * limits, probes it, and opens it, decoding its first frame to prove the
- * browser can.
+ * browser can. One shorter than a second is refused (`TooShort`).
  */
 export async function openVideo(file: File, signal?: AbortSignal): Promise<OpenedVideo> {
   const session = newSession();
@@ -119,6 +136,7 @@ export async function openVideo(file: File, signal?: AbortSignal): Promise<Opene
     const { plan, warnings } = session.getSnapshot();
     const clip = plan?.clips[0];
     if (!plan || !clip) throw new Error("The session opened no video.");
+    if (tooShort(source.duration)) throw new TooShort();
     return {
       file,
       container: source.container,
@@ -170,10 +188,11 @@ export async function exportVideo(
   if (commands.length > 0) session.execute(commands);
   // The export takes the plan as it is when it starts, so the edits are
   // undone at once, whatever happens to the export.
+  const asked = exportContainer(settings.container);
   let exporting: ReturnType<VideoSession["export"]>;
   try {
     exporting = session.export({
-      container: settings.container,
+      ...(asked === undefined ? {} : { container: asked }),
       quality: settings.quality,
       audio: settings.audio ?? "include",
       onProgress,
@@ -205,7 +224,9 @@ export interface ProbedVideo {
  * Reads a file's structure, to check it's a video the SDK opens, within
  * its limits, and how long it is, without decoding it. The probe runs
  * under the SDK's processing time, as opening a file does, so a file built
- * to take forever to walk is stopped with the SDK's error.
+ * to take forever to walk is stopped with the SDK's error. One shorter
+ * than a second is refused (`TooShort`): any listed video may be moved
+ * first, where it would set the join's frame rate.
  */
 export async function probeVideo(file: File, signal?: AbortSignal): Promise<ProbedVideo> {
   try {
@@ -215,6 +236,7 @@ export async function probeVideo(file: File, signal?: AbortSignal): Promise<Prob
       signal ? { signal } : {},
     );
     const warnings = checkProbe(policy, probe);
+    if (tooShort(probe.duration)) throw new TooShort();
     const shown = rotateSize(
       { width: probe.video.displayWidth, height: probe.video.displayHeight },
       probe.video.rotation,
@@ -244,7 +266,10 @@ export function checkFileCount(count: number): void {
 export interface JoinedVideo extends MadeVideo {
   /** Its length, in seconds. */
   readonly seconds: number;
-  /** What the person should know about it, such as a file whose sound didn't play here, as text. */
+  /**
+   * What the person should know about it, such as a file whose sound
+   * didn't play here, as text: each file's own named by the file.
+   */
   readonly warnings: readonly string[];
 }
 
@@ -268,19 +293,28 @@ export async function joinVideos(
 ): Promise<JoinedVideo> {
   checkFileCount(files.length);
   const session = newSession();
+  // The session's warnings are the last insert's only, so they're read
+  // after each, as text, once each, in the order the files came.
+  const warnings = new Set<string>();
   try {
     for (const [index, file] of files.entries()) {
       try {
-        await session.insert(file, signal ? { signal } : {});
+        const info = await session.insert(file, signal ? { signal } : {});
+        if (tooShort(info.duration)) throw new TooShort();
+        for (const warning of session.getSnapshot().warnings) {
+          const text = messages.warning(warning);
+          warnings.add(warning.source === info.id ? `${file.name}: ${text}` : text);
+        }
       } catch (error) {
         if (signal?.aborted) throw error;
         throw new FileFailure(file.name, error);
       }
       onProgress((INSERTING * (index + 1)) / files.length);
     }
-    const { plan, warnings } = session.getSnapshot();
+    const { plan } = session.getSnapshot();
+    const asked = exportContainer(settings.container);
     const { blob, container, size } = await session.export({
-      container: settings.container,
+      ...(asked === undefined ? {} : { container: asked }),
       quality: settings.quality,
       onProgress: (fraction) => onProgress(INSERTING + (1 - INSERTING) * fraction),
       ...(signal ? { signal } : {}),
@@ -290,7 +324,7 @@ export async function joinVideos(
       container,
       size,
       seconds: plan ? planFrames(plan) / framesPerSecond(plan.output.frameRate) : 0,
-      warnings: warnings.map((warning) => messages.warning(warning)),
+      warnings: [...warnings],
     };
   } finally {
     void session.destroy();
@@ -306,6 +340,7 @@ export async function joinVideos(
  */
 export function errorText(error: unknown): string {
   if (error instanceof FileFailure) return `${error.fileName}: ${errorText(error.cause)}`;
+  if (error instanceof TooShort) return TOO_SHORT_TEXT;
   const text = messages.error(error);
   if (isVideoError(error, "UNSUPPORTED_CODEC") || isVideoError(error, "DECODE_FAILED")) {
     const codec = error.details?.["codec"];

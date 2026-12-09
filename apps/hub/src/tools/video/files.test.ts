@@ -5,10 +5,13 @@ import {
   ACCEPTED_TYPES,
   codecName,
   containerText,
+  exportContainer,
   fileSizeText,
   frameRateText,
   LIMITS,
+  MIN_DURATION,
   sizeText,
+  tooShort,
   videoOutputName,
 } from "./files.ts";
 
@@ -73,5 +76,21 @@ describe("what the page says", () => {
     expect(fileSizeText(4_000_000_000)).toBe("4 GB");
     expect(containerText("mp4")).toBe("MP4");
     expect(containerText("webm")).toBe("WebM");
+  });
+});
+
+describe("the SDK's gaps, worked around", () => {
+  it("refuses a video shorter than one second, whose frame rate the SDK misreads", () => {
+    expect(MIN_DURATION).toBe(1_000_000);
+    expect(tooShort(999_999)).toBe(true);
+    expect(tooShort(500_000)).toBe(true);
+    expect(tooShort(33_333)).toBe(true);
+    expect(tooShort(1_000_000)).toBe(false);
+    expect(tooShort(3_000_000)).toBe(false);
+  });
+
+  it("asks for MP4 as nothing, so the SDK falls back to WebM, and WebM by name", () => {
+    expect(exportContainer("mp4")).toBeUndefined();
+    expect(exportContainer("webm")).toBe("webm");
   });
 });

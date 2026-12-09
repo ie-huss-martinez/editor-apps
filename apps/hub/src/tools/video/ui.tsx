@@ -210,12 +210,18 @@ export function rejectionText(rejections: readonly FileRejection[]): string {
 }
 
 /** What this browser offers the tools, once the page has asked it. */
-interface BrowserSupport {
+export interface BrowserSupport {
   /** WebCodecs' decoders and encoders, which the SDK reads and writes every frame with. */
   readonly webCodecs: boolean;
-  /** Whether it encodes H.264, for MP4, and AAC, for MP4's sound; `undefined` if it won't say. */
+  /**
+   * Whether it encodes H.264, for MP4; AAC, for MP4's sound; VP9 or VP8,
+   * for WebM; and Opus, WebM's sound and MP4's other: `undefined` if it
+   * won't say.
+   */
   readonly h264: boolean | undefined;
   readonly aac: boolean | undefined;
+  readonly vp: boolean | undefined;
+  readonly opus: boolean | undefined;
 }
 
 const WEB_CODECS = ["VideoDecoder", "VideoEncoder", "AudioDecoder", "AudioEncoder"] as const;
@@ -232,28 +238,37 @@ async function encodes(ask: () => Promise<{ supported?: boolean }>): Promise<boo
 /** Asks this browser what it can do: the SDK asks again, itself, before every export. */
 async function browserSupport(): Promise<BrowserSupport> {
   if (!WEB_CODECS.every((name) => name in globalThis) || !("Worker" in globalThis)) {
-    return { webCodecs: false, h264: false, aac: false };
+    return { webCodecs: false, h264: false, aac: false, vp: false, opus: false };
   }
-  const [h264, aac] = await Promise.all([
+  const picture = (codec: string) =>
     encodes(() =>
       VideoEncoder.isConfigSupported({
-        codec: "avc1.42001f",
+        codec,
         width: 1280,
         height: 720,
         bitrate: 2_000_000,
         framerate: 30,
       }),
-    ),
+    );
+  const sound = (codec: string) =>
     encodes(() =>
       AudioEncoder.isConfigSupported({
-        codec: "mp4a.40.2",
+        codec,
         sampleRate: 48_000,
         numberOfChannels: 2,
         bitrate: 128_000,
       }),
-    ),
+    );
+  const [h264, vp9, vp8, aac, opus] = await Promise.all([
+    picture("avc1.42001f"),
+    picture("vp09.00.10.08"),
+    picture("vp8"),
+    sound("mp4a.40.2"),
+    sound("opus"),
   ]);
-  return { webCodecs: true, h264, aac };
+  const vp =
+    vp9 === true || vp8 === true ? true : vp9 === false && vp8 === false ? false : undefined;
+  return { webCodecs: true, h264, aac, vp, opus };
 }
 
 /** What this browser can do, asked once the tool is in the browser; `undefined` until then. */
@@ -271,15 +286,35 @@ function useBrowserSupport(): BrowserSupport | undefined {
   return support;
 }
 
-/** The line on what this browser saves. */
-function supportText(support: BrowserSupport): string {
+/**
+ * The line on what this browser saves, with sound or, for a tool that
+ * saves none, without. MP4 is asked of the SDK as "MP4 where the browser
+ * can, and WebM otherwise", so without H.264 it saves WebM; WebM is asked
+ * by name, so without its encoders it fails, and the page says so first.
+ */
+export function supportText(support: BrowserSupport, withSound = true): string {
+  const webm =
+    support.vp === false || (withSound && support.opus === false)
+      ? false
+      : support.vp && (!withSound || support.opus);
+  if (support.h264 === false && webm === false) {
+    return "This browser can't make videos: it has neither MP4's H.264 encoder nor WebM's.";
+  }
   if (support.h264 === false) {
     return "In this browser: WebM only. It has no H.264 encoder, so it saves WebM even when MP4 is chosen.";
+  }
+  if (webm === false) {
+    return "In this browser: MP4 only. It lacks an encoder WebM needs, so saving WebM fails.";
+  }
+  if (!withSound) {
+    return support.h264 && webm
+      ? "In this browser: MP4 or WebM."
+      : "In this browser: MP4 or WebM, as its encoders allow.";
   }
   if (support.aac === false) {
     return "In this browser: MP4 with Opus sound, as it has no AAC encoder, or WebM. A few older players can't play Opus in an MP4.";
   }
-  if (support.h264 && support.aac) return "In this browser: MP4, with AAC sound, or WebM.";
+  if (support.h264 && support.aac && webm) return "In this browser: MP4, with AAC sound, or WebM.";
   return "In this browser: MP4 or WebM, as its encoders allow.";
 }
 
@@ -320,11 +355,12 @@ export function VideoDropZone({ work, multiple = false, hints, onFiles }: VideoD
       {hints && (
         <>
           <p className="app-tool-hint">
-            Opens MP4, MOV, WebM and Matroska videos, and DAV recordings from Dahua recorders, up to{" "}
-            {LIMITS.fileSize.text}, {LIMITS.duration.text} long, {LIMITS.framePixels.text} and{" "}
-            {LIMITS.frameRate.text}. Pictures in H.264, VP8, VP9 and AV1 open in most browsers, and
-            HEVC only in those that decode it. Saves MP4, with H.264 and AAC or Opus sound, or WebM,
-            with VP9 or VP8 and Opus.
+            Opens MP4, MOV, WebM and Matroska videos, and DAV recordings from Dahua recorders, from
+            one second to {LIMITS.duration.text} long, up to {LIMITS.fileSize.text},{" "}
+            {LIMITS.framePixels.text} and {LIMITS.frameRate.text}
+            {multiple && `, and up to ${LIMITS.files.text} videos at once`}. Pictures in H.264, VP8,
+            VP9 and AV1 open in most browsers, and HEVC only in those that decode it. Saves MP4,
+            with H.264 and AAC or Opus sound, or WebM, with VP9 or VP8 and Opus.
           </p>
           <p className="app-tool-hint">
             Every frame is decoded and encoded again on this device, so a long or large video takes
@@ -425,6 +461,8 @@ interface ExportSettingsControlProps {
   readonly value: ExportSettings;
   readonly disabled: boolean;
   readonly onValueChange: (value: ExportSettings) => void;
+  /** Whether the file saved has sound, which the line on this browser then speaks of. Defaults to `true`. */
+  readonly withSound?: boolean;
 }
 
 /** The container and quality to save, which can't change while a file is being made. */
@@ -432,6 +470,7 @@ export function ExportSettingsControl({
   value,
   disabled,
   onValueChange,
+  withSound = true,
 }: ExportSettingsControlProps) {
   const support = useBrowserSupport();
   return (
@@ -444,7 +483,7 @@ export function ExportSettingsControl({
       />
       {support?.webCodecs && (
         <p className="app-tool-hint" data-browser-support="">
-          {supportText(support)}
+          {supportText(support, withSound)}
         </p>
       )}
       <SegmentedControl
@@ -471,8 +510,9 @@ export function focusLost(): boolean {
  * Keeps keyboard focus in the tool as its controls come and go (WCAG
  * 2.4.3): when the button that started the work is disabled, focus moves
  * to Cancel, and when Cancel goes, to the download, the error, or, once
- * stopped, the drop zone's button. Focus the person put elsewhere is left
- * where it is.
+ * stopped or once the chosen files have been read, the drop zone's button,
+ * which started the reading. Focus the person put elsewhere is left where
+ * it is.
  */
 function useFocusFollowsWork(
   work: VideoWork,
@@ -482,12 +522,17 @@ function useFocusFollowsWork(
 ): void {
   const { busy, result, cancelled, chooser } = work;
   const failed = work.error !== undefined;
+  // What ran when this last drew, so focus moves when work ends, never on
+  // the page's first draw, when it's rightly on the page itself.
+  const ran = useRef<Busy>(undefined);
   useEffect(() => {
+    const ended = ran.current !== undefined && busy === undefined;
+    ran.current = busy;
     if (!focusLost()) return;
     if (busy) cancelButton.current?.focus();
     else if (result) download.current?.focus();
     else if (failed) error.current?.focus();
-    else if (cancelled) chooser.current?.focus();
+    else if (cancelled || ended) chooser.current?.focus();
   }, [busy, result, failed, cancelled, cancelButton, download, error, chooser]);
 }
 

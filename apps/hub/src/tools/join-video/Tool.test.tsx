@@ -19,7 +19,7 @@ vi.mock("../video/sdk.ts", () => ({
     height: 180,
     videoCodec: "vp8",
     hasAudio: true,
-    warnings: [],
+    warnings: file.name.startsWith("large") ? ["This video's picture is large."] : [],
   }),
   joinVideos: (_files: File[], _settings: unknown, _onProgress: unknown, signal: AbortSignal) => {
     joinSignal = signal;
@@ -108,6 +108,23 @@ describe("Join Video's list", () => {
     expect(listed()).toEqual([]);
     // Focus goes to where more videos are chosen, never to the page.
     expect(document.activeElement).toBe(button(/^Choose videos$/));
+  });
+
+  it("keeps keyboard focus on Choose videos once the chosen files are read", async () => {
+    button(/^Choose videos$/).focus();
+    await add("a.webm", "b.webm");
+    expect(listed()).toEqual(["a.webm*", "b.webm"]);
+    // It was disabled while they were read, with focus on Cancel, which is gone.
+    expect(document.activeElement).toBe(button(/^Choose videos$/));
+  });
+
+  it("shows what the SDK warns of each listed video, named by its file", async () => {
+    await add("a.webm", "large.webm");
+    const hints = [...container.querySelectorAll(".app-tool-hint")].map((hint) => hint.textContent);
+    expect(hints).toContain("large.webm: This video's picture is large.");
+    expect(hints.filter((hint) => hint?.startsWith("a.webm:"))).toEqual([]);
+    await press("large.webm", "Delete");
+    expect(container.textContent).not.toContain("This video's picture is large.");
   });
 
   it("doesn't change while the join runs, by key or by button", async () => {

@@ -127,8 +127,9 @@ export default function JoinVideo() {
             label="Videos to join, in order"
             selectedId={selected}
             onSelectedChange={setSelected}
-            onMove={move}
-            onRemove={remove}
+            // While videos are read or joined the list's keys do nothing, so
+            // it never waits for a change that isn't coming.
+            {...(busy ? {} : { onMove: move, onRemove: remove })}
           >
             {items.map(({ id, video }) => (
               <ReorderableListItem key={id} id={id} label={`${video.file.name}, ${details(video)}`}>
@@ -137,6 +138,13 @@ export default function JoinVideo() {
               </ReorderableListItem>
             ))}
           </ReorderableList>
+          {items.flatMap(({ id, video }) =>
+            video.warnings.map((warning) => (
+              <p key={`${id} ${warning}`} className="app-tool-hint">
+                {`${video.file.name}: ${warning}`}
+              </p>
+            )),
+          )}
           <div className="app-tool-actions">
             <Button
               aria-keyshortcuts="Alt+ArrowUp"

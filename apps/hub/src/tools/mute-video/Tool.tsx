@@ -49,6 +49,7 @@ export default function MuteVideo() {
           <ExportSettingsControl
             value={settings}
             disabled={busy}
+            withSound={false}
             onValueChange={(value) => {
               setSettings(value);
               work.clear();

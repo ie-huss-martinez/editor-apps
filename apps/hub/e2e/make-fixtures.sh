@@ -15,6 +15,10 @@
 # Each is at least a second long: video-sdk 0.11.1 measures a file's frame
 # rate as the most frames in any one-second window, so a shorter file reads
 # as a lower rate, and the first one sets a join's.
+# - short.webm: half a second of red, 320 × 180 at 30 fps, VP8 and Opus,
+#   which the tools refuse for that reason.
+# - large.webm: 1 second of yellow, 2560 × 1440, VP8 without sound: a
+#   picture as large as the SDK's warning for one, so it warns.
 # - long.mp4: two minutes of grey, 320 × 180 at 30 fps, H.264 without
 #   sound, whose unchanging frames take a few bytes each: long enough to
 #   export that a test can act while it's being made.
@@ -49,6 +53,15 @@ ffmpeg -y -v error \
   -f lavfi -i "color=c=blue:s=180x320:r=30:d=1" \
   -f lavfi -i "sine=frequency=880:sample_rate=48000:duration=1" \
   "${vp8[@]}" "${opus[@]}" "${exact[@]}" -shortest join-c.webm
+
+ffmpeg -y -v error \
+  -f lavfi -i "color=c=red:s=320x180:r=30:d=0.5" \
+  -f lavfi -i "sine=frequency=440:sample_rate=48000:duration=0.5" \
+  "${vp8[@]}" "${opus[@]}" "${exact[@]}" -shortest short.webm
+
+ffmpeg -y -v error \
+  -f lavfi -i "color=c=yellow:s=2560x1440:r=30:d=1" \
+  "${vp8[@]}" "${exact[@]}" large.webm
 
 ffmpeg -y -v error \
   -f lavfi -i "color=c=gray:s=320x180:r=30:d=120" \

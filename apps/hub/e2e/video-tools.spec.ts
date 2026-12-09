@@ -59,6 +59,21 @@ async function typeInto(page: Page, label: string, text: string): Promise<void> 
   await page.keyboard.type(text);
 }
 
+/** Chooses files from the keyboard: Enter on the drop zone's button, then the browser's chooser. */
+async function chooseByKeyboard(
+  page: Page,
+  button: string,
+  files: Parameters<Page["setInputFiles"]>[1],
+) {
+  await page.getByRole("button", { name: button, exact: true }).focus();
+  const choosing = page.waitForEvent("filechooser");
+  await page.keyboard.press("Enter");
+  await (await choosing).setFiles(files);
+}
+
+const TOO_SHORT =
+  "This video is shorter than one second. These tools can't yet tell the frame rate of so short a video, so they don't open it.";
+
 /** Presses a button from the keyboard. */
 async function press(page: Page, name: string): Promise<void> {
   await page.getByRole("button", { name, exact: true }).focus();
@@ -121,6 +136,25 @@ test.describe("Trim Video", () => {
     await press(page, "Trim video");
     await expect(page.getByRole("alert")).toContainText("The start doesn't read as a time.");
     await expect(page.getByRole("link", { name: /^Download / })).toHaveCount(0);
+  });
+
+  test("keeps focus on the chooser once a video is read, and refuses one under a second", async ({
+    page,
+  }) => {
+    await openTool(page, "trim-video");
+    const choose = page.getByRole("button", { name: "Choose a video" });
+    await chooseByKeyboard(page, "Choose a video", await fixture("marks.webm"));
+    await expect(page.getByLabel("End", { exact: true })).toHaveValue("0:03.000", {
+      timeout: 30_000,
+    });
+    // Cancel had focus while it was read, and is gone: focus is back where it began.
+    await expect(choose).toBeFocused();
+
+    // video-sdk 0.11.1 would read half a second at 30 fps as 15 fps, and drop frames.
+    await chooseByKeyboard(page, "Choose a video", await fixture("short.webm"));
+    await expect(page.getByRole("alert")).toHaveText(TOO_SHORT, { timeout: 30_000 });
+    await expect(page.getByRole("alert")).toBeFocused();
+    await expect(page.getByLabel("Start", { exact: true })).toHaveCount(0);
   });
 
   test("says when a file isn't a video", async ({ page }) => {
@@ -274,6 +308,38 @@ test.describe("Join Video", () => {
     await expect(page.getByRole("link", { name: /^Download / })).toHaveCount(0);
   });
 
+  test("shows each video's warnings, listed and in the result, and refuses one under a second", async ({
+    page,
+  }) => {
+    await openTool(page, "join-video");
+    await chooseByKeyboard(page, "Choose videos", [
+      await fixture("join-a.webm", "a.webm"),
+      await fixture("large.webm"),
+      await fixture("join-b.mp4", "b.mp4"),
+    ]);
+    const rows = page.getByRole("grid", { name: "Videos to join, in order" }).getByRole("row");
+    await expect(rows).toHaveCount(3, { timeout: 30_000 });
+    await expect(page.getByRole("button", { name: "Choose videos" })).toBeFocused();
+    // The SDK warns of a picture of 2560 × 1440 or more, before anything decodes it.
+    const warning = page.getByText(
+      "large.webm: This video's picture is large, and may play slowly on some devices.",
+      { exact: true },
+    );
+    await expect(warning).toHaveCount(1);
+
+    // In the middle, so its warning isn't the last insert's: it's kept all the same.
+    await press(page, "Join 3 videos");
+    const out = await savedVideo(page);
+    expect(out.video).toMatchObject({ width: 320, height: 180, frames: 90 });
+    await expect(warning).toHaveCount(2);
+
+    await page.locator('input[type="file"]').setInputFiles(await fixture("short.webm"));
+    await expect(page.getByRole("alert")).toHaveText(`short.webm: ${TOO_SHORT}`, {
+      timeout: 30_000,
+    });
+    await expect(rows).toHaveCount(3);
+  });
+
   test("names a file that isn't a video, as text", async ({ page }) => {
     await openTool(page, "join-video");
     await page
@@ -318,6 +384,10 @@ test.describe("Mute Video", () => {
     await expect(page.getByText("The new video has no sound track at all")).toBeVisible({
       timeout: 30_000,
     });
+    // It saves no sound, so the line on this browser says nothing of sound.
+    await expect(page.locator("[data-browser-support]")).toHaveText(
+      "In this browser: MP4 or WebM.",
+    );
     await press(page, "Remove the sound");
     const out = await savedVideo(page);
     expect(out.name).toBe("marks-muted.mp4");
@@ -328,6 +398,41 @@ test.describe("Mute Video", () => {
       "blue",
     ]);
     await expect(page.getByRole("status")).toContainText("Done: 3 seconds of MP4");
+  });
+});
+
+test.describe("A browser without an H.264 encoder", () => {
+  // Taken away in the page, which says what the browser saves, and in the
+  // SDK's export worker, which proves each encoder before it uses it.
+  const NO_H264 = `(() => {
+    const ask = VideoEncoder.isConfigSupported.bind(VideoEncoder);
+    VideoEncoder.isConfigSupported = (config) =>
+      config.codec.startsWith("avc1") ? Promise.resolve({ supported: false, config }) : ask(config);
+  })();
+`;
+
+  test("saves WebM when MP4 is chosen, as the page says", async ({ page }) => {
+    await page.addInitScript(NO_H264);
+    await page.route(/\/video-sdk\/[^/]+\/video\/export\.worker\.js$/, async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, body: NO_H264 + (await response.text()) });
+    });
+    await openTool(page, "mute-video");
+    await page.locator('input[type="file"]').setInputFiles(await fixture("marks.webm"));
+    await expect(page.locator("[data-browser-support]")).toHaveText(
+      "In this browser: WebM only. It has no H.264 encoder, so it saves WebM even when MP4 is chosen.",
+      { timeout: 30_000 },
+    );
+    await expect(page.getByRole("radio", { name: "MP4" })).toBeChecked();
+    await press(page, "Remove the sound");
+    const out = await savedVideo(page);
+    expect(out.name).toBe("marks-muted.webm");
+    expect(out.container).toBe("webm");
+    expect(out.video).toMatchObject({ width: 320, height: 180, frames: 90 });
+    await expect(
+      page.getByText("This browser couldn't write MP4, so the new file is WebM."),
+    ).toBeVisible();
+    await expect(page.getByRole("status")).toContainText("Done: 3 seconds of WebM");
   });
 });
 

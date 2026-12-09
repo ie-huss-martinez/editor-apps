@@ -39,6 +39,35 @@ export const LIMITS = {
   files: { count: 20, text: "20" },
 } as const;
 
+/**
+ * The shortest video the tools open, in microseconds, as the SDK counts
+ * time. video-sdk 0.11.1 measures a file's frame rate as the most frames
+ * in any one second of it, so a file shorter than a second reads as a
+ * lower rate than it has, which its export would then be made at, with
+ * frames dropped. Until the SDK measures short files another way, the
+ * tools refuse them rather than make that file.
+ */
+export const MIN_DURATION = 1_000_000;
+
+/** Whether a video, by its length in microseconds, is too short for the tools to measure. */
+export function tooShort(duration: number): boolean {
+  return duration < MIN_DURATION;
+}
+
+/** What the tools say of a video too short for them. */
+export const TOO_SHORT_TEXT =
+  "This video is shorter than one second. These tools can't yet tell the frame rate of so short a video, so they don't open it.";
+
+/**
+ * The container to ask the SDK for. Asked for MP4 by name, the SDK writes
+ * MP4 or fails; asked for nothing, it writes MP4 where the browser can
+ * encode it and WebM otherwise. So MP4 is asked for as nothing, and the
+ * page shows the container the browser wrote when it differs.
+ */
+export function exportContainer(container: VideoExportContainer): VideoExportContainer | undefined {
+  return container === "mp4" ? undefined : container;
+}
+
 /** The containers a tool saves, as the person chooses them. */
 export const CONTAINERS = [
   { value: "mp4", label: "MP4" },

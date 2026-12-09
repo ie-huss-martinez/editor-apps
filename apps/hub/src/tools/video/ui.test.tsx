@@ -2,7 +2,13 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useVideoWork, type VideoResult, type VideoWork } from "./ui.tsx";
+import {
+  type BrowserSupport,
+  supportText,
+  useVideoWork,
+  type VideoResult,
+  type VideoWork,
+} from "./ui.tsx";
 
 // The SDK isn't needed: the work under test is given to `run` directly.
 vi.mock("./sdk.ts", () => ({ errorText: () => "The SDK's error." }));
@@ -167,5 +173,38 @@ describe("useVideoWork's run", () => {
       });
     });
     expect(work.error).toBe("The SDK's error.");
+  });
+});
+
+describe("the line on what this browser saves", () => {
+  const all: BrowserSupport = { webCodecs: true, h264: true, aac: true, vp: true, opus: true };
+
+  it("says MP4 falls back to WebM without H.264, as the SDK does when MP4 isn't named", () => {
+    expect(supportText({ ...all, h264: false })).toBe(
+      "In this browser: WebM only. It has no H.264 encoder, so it saves WebM even when MP4 is chosen.",
+    );
+  });
+
+  it("says when WebM can't be saved, which is asked by name and has no fallback", () => {
+    expect(supportText({ ...all, vp: false })).toMatch(/^In this browser: MP4 only\./);
+    expect(supportText({ ...all, opus: false })).toMatch(/^In this browser: MP4 only\./);
+    // Without sound, WebM needs no Opus.
+    expect(supportText({ ...all, opus: false }, false)).toBe("In this browser: MP4 or WebM.");
+    expect(supportText({ ...all, h264: false, vp: false })).toMatch(/can't make videos/);
+  });
+
+  it("speaks of sound only for a file with sound", () => {
+    expect(supportText(all)).toBe("In this browser: MP4, with AAC sound, or WebM.");
+    expect(supportText({ ...all, aac: false })).toMatch(/^In this browser: MP4 with Opus sound/);
+    expect(supportText({ ...all, aac: false }, false)).toBe("In this browser: MP4 or WebM.");
+  });
+
+  it("claims nothing a browser wouldn't say", () => {
+    expect(supportText({ ...all, h264: undefined })).toBe(
+      "In this browser: MP4 or WebM, as its encoders allow.",
+    );
+    expect(supportText({ ...all, vp: undefined }, false)).toBe(
+      "In this browser: MP4 or WebM, as its encoders allow.",
+    );
   });
 });
