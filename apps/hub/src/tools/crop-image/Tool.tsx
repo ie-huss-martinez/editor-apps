@@ -61,8 +61,15 @@ export default function CropImage() {
             onDraw={mark}
             label={`The image, with the area to keep marked: ${regionText(crop)}.`}
             aria-describedby={hint}
+            disabled={work.busy !== undefined}
           />
-          <RegionFields legend="Area to keep" image={image} region={crop} onChange={mark} />
+          <RegionFields
+            legend="Area to keep"
+            image={image}
+            region={crop}
+            onChange={mark}
+            disabled={work.busy !== undefined}
+          />
           <div className="app-tool-actions">
             <Button onClick={() => mark(wholeImage(image))} disabled={work.busy !== undefined}>
               Select the whole image

@@ -37,7 +37,8 @@ export interface PdfWork {
   /**
    * Runs work with the SDK, stopping any that's running, and clearing the
    * last result and error. Resolves to the work's value, or `undefined` if
-   * it failed, which `error` then says, or was stopped.
+   * it failed, which `error` then says, or was stopped or replaced by later
+   * work, even if it finished.
    */
   run<Value>(
     kind: "reading" | "building",
@@ -80,9 +81,13 @@ export function usePdfWork(): PdfWork {
     let sdk: Sdk | undefined;
     try {
       sdk = await import("./sdk.ts");
-      return await work(sdk, controller.signal, (fraction) => {
+      const value = await work(sdk, controller.signal, (fraction) => {
         if (running.current === controller) setProgress(fraction);
       });
+      // Work that was stopped or replaced, but finished anyway, is dropped:
+      // only the latest run may show a result.
+      if (running.current !== controller || controller.signal.aborted) return undefined;
+      return value;
     } catch (caught) {
       if (running.current !== controller || controller.signal.aborted) return undefined;
       setError(

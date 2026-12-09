@@ -13,6 +13,10 @@ describe("baseName", () => {
     expect(baseName(`../a/b\\c${rtlOverride}gnp.exe.png`, PNG, "image")).toBe("a b c gnp.exe");
     expect(baseName(`a${String.fromCharCode(0)}b.png`, PNG, "image")).toBe("a b");
     expect(baseName("...hidden.png", PNG, "image")).toBe("hidden");
+    // A dot left after a separator is replaced, too.
+    expect(baseName("/../.hidden.png", PNG, "image")).toBe("hidden");
+    expect(baseName(". .hidden.png", PNG, "image")).toBe("hidden");
+    expect(baseName("..\\ ..\\.x.png", PNG, "image")).toBe("x");
   });
 
   it("cuts a long name by bytes, between whole characters", () => {

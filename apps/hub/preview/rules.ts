@@ -35,13 +35,17 @@ export function parseHeaders(text: string): HeaderRule[] {
   return rules;
 }
 
-/** Whether a rule's path, with `*` matching anything, covers a request's path. */
+/**
+ * Whether a rule's path, with `*` matching anything, covers a request's
+ * path. Anything includes a line break, which a decoded path such as
+ * `/a%0Ab` holds: without the `s` flag, it would escape `/*`.
+ */
 export function matches(pattern: string, pathname: string): boolean {
   const source = pattern
     .split("*")
     .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&"))
     .join(".*");
-  return new RegExp(`^${source}$`).test(pathname);
+  return new RegExp(`^${source}$`, "s").test(pathname);
 }
 
 /**

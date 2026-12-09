@@ -1,3 +1,6 @@
+import { readdirSync } from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
 import {
   expect,
   expectPolicyOrigins,
@@ -150,6 +153,19 @@ test("the home page's search filters the cards as you type, and says how many ma
   await expect(status).toHaveText("");
 });
 
+test("a tool whose code can't load says so, with what to do", async ({ page, problems }) => {
+  await page.route(/\/_astro\/tool-json-formatter\.[\w-]+\.js$/, (route) => route.abort());
+  await page.goto(toolPath("json-formatter"));
+  await expect(page.getByRole("alert")).toHaveText(
+    "This tool couldn't load. Check the connection, then reload the page.",
+  );
+  await expect(page.locator("#app-tool-root")).not.toHaveAttribute("data-hydrated", "");
+  // The blocked request, and any console line about it, are this test's doing.
+  const expected = (error: string) => /tool-json-formatter|Failed to load|ERR_FAILED/.test(error);
+  expect(problems.errors.some(expected)).toBe(true);
+  problems.errors.splice(0, problems.errors.length, ...problems.errors.filter((e) => !expected(e)));
+});
+
 test("each page has its landmarks, a skip link to its content, and the footer's promise", async ({
   page,
 }) => {
@@ -221,6 +237,67 @@ test("an unknown address gets the site's 404 page, kept out of search results", 
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex");
   await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
   expectedNotFound(problems, "/no-such-page/");
+});
+
+/** The installed pdf-sdk's version, and one of the files it self-hosts, from the hub's folder. */
+function pdfSdkAsset(): { version: string; file: string } {
+  const manifest = createRequire(path.join(process.cwd(), "package.json")).resolve(
+    "@hussmartinez/pdf-sdk/package.json",
+  );
+  const { version } = createRequire(manifest)("./package.json") as { version: string };
+  const assets = path.join(path.dirname(manifest), "dist", "assets");
+  const found = readdirSync(assets, { withFileTypes: true, recursive: true }).find((entry) =>
+    entry.isFile(),
+  );
+  const file = found && path.relative(assets, path.join(found.parentPath, found.name));
+  if (!file) throw new Error("pdf-sdk ships no assets to serve.");
+  return { version, file };
+}
+
+test("hashed files and the SDK's versioned files are cached for good, and pages aren't", async ({
+  page,
+}) => {
+  const immutable = /^public, max-age=31536000, immutable$/;
+  const home = await page.goto("/");
+  expect(home?.headers()["cache-control"] ?? "").not.toContain("immutable");
+
+  const astro = await page
+    .locator('script[src^="/_astro/"], link[rel="stylesheet"][href^="/_astro/"]')
+    .evaluateAll((elements) =>
+      elements.map((element) => element.getAttribute("src") ?? element.getAttribute("href") ?? ""),
+    );
+  expect(astro.length, "the page's files under /_astro/").toBeGreaterThan(0);
+  for (const url of astro) {
+    const response = await page.request.get(url);
+    expect(response.status(), url).toBe(200);
+    expect(response.headers()["cache-control"], url).toMatch(immutable);
+  }
+
+  const { version, file } = pdfSdkAsset();
+  const sdk = await page.request.get(`/pdf-sdk/${version}/${file.split(path.sep).join("/")}`);
+  expect(sdk.status(), file).toBe(200);
+  expect(sdk.headers()["cache-control"], file).toMatch(immutable);
+});
+
+test("odd addresses get no file they shouldn't, and every answer keeps the policy", async ({
+  page,
+  baseURL,
+}) => {
+  // Absolute, so a path that starts with // isn't read as another host.
+  const at = (pathname: string) => `${new URL(baseURL ?? "").origin}${pathname}`;
+  // Cloudflare's configuration is read, never served.
+  for (const pathname of ["/_headers", "//_headers"]) {
+    expect((await page.request.get(at(pathname))).status(), pathname).toBe(404);
+  }
+  // A redirect stays on this site, whatever slashes the path starts with.
+  const twice = await page.request.get(at("//tools/merge-pdf"), { maxRedirects: 0 });
+  if (twice.status() >= 300 && twice.status() < 400) {
+    expect(twice.headers().location ?? "").toMatch(/^\/(?!\/)/);
+  }
+  // A line break in the path doesn't escape the site-wide headers.
+  for (const pathname of ["/%0a", "/tools/%0d%0a"]) {
+    expectSecurityHeaders((await page.request.get(at(pathname))).headers());
+  }
 });
 
 test("the sitemap lists the home page and every tool, and robots.txt points to it", async ({

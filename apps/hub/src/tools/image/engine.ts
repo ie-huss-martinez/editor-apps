@@ -73,10 +73,11 @@ function forgetEngineAfter(error: unknown): void {
     isImageError(error, "WORKER_CRASHED") ||
     isImageError(error, "WORKER_START_FAILED")
   ) {
-    const lost = engine;
+    const lost = { engine, processor };
     engine = undefined;
     processor = undefined;
-    void lost?.destroy().catch(() => undefined);
+    void lost.processor?.destroy().catch(() => undefined);
+    void lost.engine?.destroy().catch(() => undefined);
   }
 }
 
@@ -97,6 +98,11 @@ export async function openImage(file: File, signal?: AbortSignal): Promise<Opene
     const source = await engine.register(id, file, probe, { ...options, filePolicy: policy });
     registered = true;
     const preview = await engine.thumbnail(id, PREVIEW_SIZE, options);
+    if (signal?.aborted) {
+      // Stopped just as it finished: nobody will take the image, so free it.
+      preview.close();
+      signal.throwIfAborted();
+    }
     return {
       file,
       id,
@@ -160,11 +166,6 @@ export async function exportImage(
  */
 export function errorText(error: unknown): string {
   return messages.error(error);
-}
-
-/** Whether the work was stopped on purpose, such as by choosing another file. */
-export function isAborted(error: unknown): boolean {
-  return isImageError(error, "ABORTED");
 }
 
 /** Whether this browser can't write the format asked for, such as WebP in Safari. */

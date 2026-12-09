@@ -34,6 +34,8 @@ interface RegionStageProps {
   readonly regions: readonly Region[];
   /** Called with the region a drag marked, once it's let go. */
   readonly onDraw: (region: Region) => void;
+  /** Whether marking is off, such as while the new image is being made. */
+  readonly disabled?: boolean;
   readonly "aria-describedby"?: string;
 }
 
@@ -50,6 +52,7 @@ export function RegionStage({
   look,
   regions,
   onDraw,
+  disabled = false,
   "aria-describedby": describedBy,
 }: RegionStageProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -57,12 +60,16 @@ export function RegionStage({
   const [drawing, setDrawing] = useState<Region>();
   const { preview } = image;
 
+  // A drag still in progress when marking turns off isn't shown, and ends
+  // with no region.
+  const shown = disabled ? undefined : drawing;
+
   useEffect(() => {
     const element = canvas.current;
     const context = element?.getContext("2d");
     if (!element || !context) return;
-    draw(context, element, image, look, regions, drawing);
-  }, [image, look, regions, drawing]);
+    draw(context, element, image, look, regions, shown);
+  }, [image, look, regions, shown]);
 
   function pointAt(event: PointerEvent<HTMLCanvasElement>): Point {
     return toImagePoint(
@@ -74,7 +81,7 @@ export function RegionStage({
   }
 
   function onPointerDown(event: PointerEvent<HTMLCanvasElement>) {
-    if (event.button !== 0 || drag.current) return;
+    if (disabled || event.button !== 0 || drag.current) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     drag.current = {
@@ -96,7 +103,7 @@ export function RegionStage({
     drag.current = undefined;
     setDrawing(undefined);
     const moved = Math.hypot(event.clientX - current.start.x, event.clientY - current.start.y);
-    if (moved < DRAG_THRESHOLD) return;
+    if (disabled || moved < DRAG_THRESHOLD) return;
     const region = regionBetween(current.from, pointAt(event), image);
     if (region) onDraw(region);
   }
@@ -110,7 +117,7 @@ export function RegionStage({
   return (
     <canvas
       ref={canvas}
-      className="app-image-canvas app-image-stage"
+      className={`app-image-canvas app-image-stage${disabled ? " app-image-stage-disabled" : ""}`}
       width={preview.width}
       height={preview.height}
       role="img"
@@ -135,12 +142,15 @@ function draw(
   drawing: Region | undefined,
 ): void {
   const { width, height } = canvas;
-  const scale = width / image.width;
+  // One scale for each axis, as the pointer is mapped: the preview's size
+  // is rounded, so its proportions can differ from the image's slightly.
+  const scaleX = width / image.width;
+  const scaleY = height / image.height;
   // One CSS pixel, in canvas pixels, so the outlines look the same at any size.
   const shown = canvas.getBoundingClientRect().width;
   const line = shown > 0 ? width / shown : 1;
   const rect = (region: Region) =>
-    [region.x * scale, region.y * scale, region.width * scale, region.height * scale] as const;
+    [region.x * scaleX, region.y * scaleY, region.width * scaleX, region.height * scaleY] as const;
   // A dark line with a light one inside it, which shows on any picture.
   const outline = (region: Region, dashed: boolean) => {
     context.setLineDash(dashed ? [4 * line, 4 * line] : []);
@@ -180,18 +190,25 @@ interface RegionFieldsProps {
   readonly image: Size;
   readonly region: Region;
   readonly onChange: (region: Region) => void;
+  readonly disabled?: boolean;
 }
 
 /**
  * A region in pixels: its left and top edges, and its width and height.
  * Each value is kept inside the image as it's committed.
  */
-export function RegionFields({ legend, image, region, onChange }: RegionFieldsProps) {
+export function RegionFields({
+  legend,
+  image,
+  region,
+  onChange,
+  disabled = false,
+}: RegionFieldsProps) {
   const hint = useId();
   const set = (key: keyof Region) => (value: number) =>
     onChange(fitRegion({ ...region, [key]: value }, image));
   return (
-    <fieldset className="app-region-fields" aria-describedby={hint}>
+    <fieldset className="app-region-fields" aria-describedby={hint} disabled={disabled}>
       <legend>{legend}</legend>
       <p id={hint} className="app-tool-hint">
         In pixels, from the image's top left corner. The image is {image.width.toLocaleString("en")}{" "}

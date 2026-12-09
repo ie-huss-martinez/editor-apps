@@ -73,6 +73,24 @@ test.describe("Split PDF", () => {
     expect(out.boxes).toEqual(["202x222", "303x333"]);
   });
 
+  test("shows the download button's label, in light and dark", async ({ page }) => {
+    await openTool(page, "split-pdf");
+    await page.locator('input[type="file"]').setInputFiles(pdf("report.pdf", THREE_PAGES));
+    await page.getByLabel("Pages to extract").fill("1");
+    await page.getByRole("button", { name: "Extract pages" }).click();
+    const link = page.getByRole("link", { name: /^Download / });
+    await expect(link).toBeVisible({ timeout: 30_000 });
+    // The site's link colour once won over ui's button: teal on teal.
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      const look = await link.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return { text: style.color, background: style.backgroundColor };
+      });
+      expect(look.text, colorScheme).not.toBe(look.background);
+    }
+  });
+
   test("explains a page list that doesn't fit the PDF", async ({ page }) => {
     await openTool(page, "split-pdf");
     await page.locator('input[type="file"]').setInputFiles(pdf("report.pdf", THREE_PAGES));

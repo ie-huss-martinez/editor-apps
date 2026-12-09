@@ -44,7 +44,9 @@ export function baseName(sourceName: string, extension: RegExp, fallback: string
   const cleaned = sourceName
     .replace(extension, "")
     .replace(UNSAFE_IN_NAMES, " ")
-    .trim()
-    .replace(/^\.+/, "");
+    // Spaces and dots together, so a dot left after a separator, as in
+    // `/../.hidden`, goes too.
+    .replace(/^[\s.]+/, "")
+    .trimEnd();
   return fitBytes(cleaned, BASE_NAME_MAX_BYTES).trim() || fallback;
 }

@@ -13,6 +13,7 @@ import {
   type PlaywrightTestConfig,
 } from "@playwright/test";
 import { loadEnv } from "vite";
+import { isCancelledAnalyticsSend, type SentEvent, uniquePageViews } from "./smoke-analytics.ts";
 
 /**
  * The smoke tests' shared setup (docs/adr/0003): every app's tests run
@@ -177,7 +178,11 @@ export const test = base.extend<SmokeTestOptions & { problems: Problems }>({
         // A blob: or data: URL never touches the network: a download from
         // one may be reported as aborted once the browser takes it over.
         if (/^(blob|data):/.test(url)) return;
-        problems.errors.push(`failed: ${url} ${request.failure()?.errorText ?? "unknown error"}`);
+        const errorText = request.failure()?.errorText;
+        // An analytics send the browser cancels as a test reloads or leaves
+        // the page, as WebKit does over a real network (#55).
+        if (isCancelledAnalyticsSend(url, errorText, analytics)) return;
+        problems.errors.push(`failed: ${url} ${errorText ?? "unknown error"}`);
       });
       page.context().on("request", (request) => {
         const url = request.url();
@@ -287,11 +292,6 @@ export function expectPolicyOrigins(
 }
 
 /** One analytics event, as PostHog's client sends it. */
-interface SentEvent {
-  readonly event: string;
-  readonly properties?: Record<string, unknown>;
-}
-
 /**
  * The events in one request PostHog's client sent: JSON, possibly
  * base64-encoded in a `data` form field, possibly gzipped, holding one
@@ -341,7 +341,9 @@ export async function expectAnalytics(
     return;
   }
   const events = () => problems.analytics.flatMap(({ body }) => sentEvents(body));
-  const pageViews = () => events().filter(({ event }) => event === "$pageview");
+  // By uuid: PostHog's client may send one event twice when a request is
+  // slow or fails, and PostHog keeps one (#55).
+  const pageViews = () => uniquePageViews(events());
   await expect
     .poll(() => pageViews().length, { message: "the page view", timeout: 15_000 })
     .toBeGreaterThan(0);

@@ -21,14 +21,20 @@ export function allPages(pageCount: number): number[] {
 export function parsePageList(text: string, pageCount: number): PageList {
   const parts = text
     .trim()
+    // One space for any run first, so the next step is linear: with \s*
+    // on both sides of the dash, a long run of spaces is scanned again
+    // from each of its positions.
+    .replace(/\s+/g, " ")
     // "1 - 3" and "1–3" are ranges too.
-    .replace(/\s*[-–]\s*/g, "-")
+    .replace(/ ?[-–] ?/g, "-")
     .split(/[\s,;]+/)
     .filter(Boolean);
   if (parts.length === 0) return { ok: false, error: "Enter the pages, such as 1-3, 7." };
   const pages = new Set<number>();
   for (const part of parts) {
-    const match = /^(\d+)?(-)?(\d+)?$/.exec(part);
+    // The second number only after a dash, so a long run of digits can't
+    // be split between two groups in every way before it's refused.
+    const match = /^(\d+)?(?:(-)(\d+)?)?$/.exec(part);
     if (!match || (!match[1] && !match[3]) || (!match[2] && !match[1])) {
       return { ok: false, error: `“${part}” isn't a page or a range, such as 3 or 1-5.` };
     }
@@ -76,18 +82,54 @@ export function pageCountText(count: number): string {
 }
 
 /**
+ * The most bytes a made file's name takes from the source file's name, and
+ * from the tool's suffix. With the hyphen and `.pdf`, a name stays within
+ * 205 bytes of UTF-8, under the 255-byte limit of common file systems.
+ */
+export const NAME_PART_MAX_BYTES = 100;
+
+/**
+ * Characters a made file's name never holds: control characters, the
+ * marks that reorder text, such as an override that shows `exe.pdf` as
+ * `fdp.exe`, path separators and the characters file systems reserve.
+ */
+const UNSAFE_IN_NAMES =
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: removing them is the point.
+  /[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069/\\:*?"<>|]+/g;
+
+const encoder = new TextEncoder();
+
+/** How many bytes `text` takes in UTF-8. */
+export function byteLength(text: string): number {
+  return encoder.encode(text).length;
+}
+
+/** `text` cut to at most `max` bytes of UTF-8, between whole characters. */
+export function fitBytes(text: string, max: number): string {
+  let fitted = "";
+  let bytes = 0;
+  for (const character of text) {
+    bytes += byteLength(character);
+    if (bytes > max) break;
+    fitted += character;
+  }
+  return fitted;
+}
+
+/**
  * The name of a file a tool makes from another, such as `report-rotated.pdf`
  * from `report.pdf`. The name comes from the person's file, so it's cleaned
- * to one short name, with no path or control characters.
+ * to one short name, with no path or control characters. Each part is cut
+ * to {@link NAME_PART_MAX_BYTES}, by bytes, since file systems limit bytes.
  */
 export function outputName(sourceName: string, suffix: string): string {
-  const base = sourceName
-    .replace(/\.pdf$/i, "")
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: removing them is the point.
-    .replace(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069/\\:*?"<>|]+/g, " ")
-    .trim()
-    .replace(/^\.+/, "")
-    .slice(0, 100)
-    .trim();
-  return `${base || "document"}-${suffix}.pdf`;
+  const base = fitBytes(
+    sourceName
+      .replace(/\.pdf$/i, "")
+      .replace(UNSAFE_IN_NAMES, " ")
+      .trim()
+      .replace(/^\.+/, ""),
+    NAME_PART_MAX_BYTES,
+  ).trim();
+  return `${base || "document"}-${fitBytes(suffix, NAME_PART_MAX_BYTES)}.pdf`;
 }
