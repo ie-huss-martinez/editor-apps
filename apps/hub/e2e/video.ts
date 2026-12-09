@@ -262,6 +262,13 @@ export function nameColour(rgb: readonly number[]): ColourName {
  * engine's file is read the same way, so a file WebKit or Firefox made is
  * checked as another browser would play it, and Playwright's Linux WebKit,
  * whose `<video>` frames don't draw onto a canvas, needn't decode it.
+ *
+ * `seeked` says the frame is decoded, not that it has reached the element
+ * to draw from: under load, a draw straight after it drew nothing, which
+ * read as black. So the video is in the page, where Chromium presents its
+ * frames, each sample waits for the frame's presentation too, the canvas
+ * is cleared first, and a sample counts only once its pixel is opaque, as
+ * every decoded pixel is: an empty draw leaves it transparent.
  */
 export async function coloursAt(
   bytes: Buffer,
@@ -276,6 +283,7 @@ export async function coloursAt(
         const data = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
         const video = document.createElement("video");
         video.muted = true;
+        document.body.append(video);
         video.src = URL.createObjectURL(new Blob([data], { type }));
         await new Promise((loaded, failed) => {
           video.onloadeddata = loaded;
@@ -286,14 +294,28 @@ export async function coloursAt(
         canvas.height = video.videoHeight;
         const context = canvas.getContext("2d", { willReadFrequently: true });
         if (!context) throw new Error("No 2D canvas.");
+        const wait = (milliseconds: number) =>
+          new Promise((done) => setTimeout(done, milliseconds));
         const found: number[][] = [];
         for (const { seconds, x, y } of samples) {
-          video.currentTime = seconds;
-          await new Promise((seeked) => {
-            video.onseeked = seeked;
+          // Asked before the seek, so the seeked frame's presentation isn't missed.
+          const presented = new Promise((done) => video.requestVideoFrameCallback(done));
+          const seeked = new Promise((done) => {
+            video.onseeked = done;
           });
-          context.drawImage(video, 0, 0);
-          found.push([...context.getImageData(x, y, 1, 1).data.slice(0, 3)]);
+          video.currentTime = seconds;
+          await seeked;
+          await Promise.race([presented, wait(2_000)]);
+          let pixel: Uint8ClampedArray | undefined;
+          for (let tries = 0; tries < 50 && !pixel; tries += 1) {
+            context.clearRect(0, 0, canvas.width, canvas.height);
+            context.drawImage(video, 0, 0);
+            const read = context.getImageData(x, y, 1, 1).data;
+            if (read[3] === 255) pixel = read;
+            else await wait(100);
+          }
+          if (!pixel) throw new Error(`No frame drew at ${seconds} s.`);
+          found.push([...pixel.slice(0, 3)]);
         }
         return found;
       },
