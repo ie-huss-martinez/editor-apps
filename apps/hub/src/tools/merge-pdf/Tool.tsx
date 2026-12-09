@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { pageCountText } from "../pdf/pages.ts";
 import type { OpenedPdf } from "../pdf/sdk.ts";
 import { EditorLink, PdfDropZone, ToolError, usePdfWork, WorkStatus } from "../pdf/ui.tsx";
-import { MERGED_NAME, mergePages, moveItem } from "./logic.ts";
+import { MERGED_NAME, mergePages, moveItem, selectionAfterRemoval } from "./logic.ts";
 
 interface Item {
   readonly id: string;
@@ -41,7 +41,11 @@ export default function MergePdf() {
       });
   }
 
+  // The list doesn't change while files are read or merged: the work uses
+  // the list as it was when it started. The list's keys and the buttons
+  // both come here.
   function move(id: string, to: number) {
+    if (busy) return;
     setItems((current) =>
       moveItem(
         current,
@@ -52,6 +56,8 @@ export default function MergePdf() {
   }
 
   function remove(id: string) {
+    if (busy) return;
+    setSelected(selectionAfterRemoval(items, id, selected));
     setItems((current) => current.filter((item) => item.id !== id));
   }
 
@@ -109,11 +115,7 @@ export default function MergePdf() {
             <Button
               aria-keyshortcuts="Delete"
               disabled={busy || selectedIndex < 0}
-              onClick={() => {
-                if (!selected) return;
-                setSelected(items[selectedIndex + 1]?.id ?? items[selectedIndex - 1]?.id ?? null);
-                remove(selected);
-              }}
+              onClick={() => selected && remove(selected)}
             >
               Remove
             </Button>

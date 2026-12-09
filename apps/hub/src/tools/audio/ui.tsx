@@ -7,7 +7,7 @@ import {
   ProgressBar,
   SegmentedControl,
 } from "@hussmartinez/ui/react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { appConfig } from "../../app.config.ts";
 import { ACCEPTED_TYPES, CODEC_NAMES, channelsText, SAMPLE_FORMATS, wavText } from "./files.ts";
 import type { OpenedRecording } from "./sdk.ts";
@@ -61,14 +61,23 @@ export interface AudioWork {
     kind: Busy,
     work: (sdk: Sdk, signal: AbortSignal, onProgress: (fraction: number) => void) => Promise<Value>,
   ): Promise<Value | undefined>;
-  /** Stops the work that's running. Whatever it would have given is dropped. */
+  /**
+   * Stops the work that's running, at the person's request. Whatever it
+   * would have given is dropped, and focus moves to the drop zone's button,
+   * since the Cancel button that had it is gone.
+   */
   cancel(): void;
   /** Shows an error that isn't the SDK's, such as a time that doesn't read. */
   fail(error: string): void;
   /** Keeps a WAV the work made, for download, in place of the last. */
   finish(result: AudioResult): void;
-  /** Forgets the last result and error, such as when the settings change. */
+  /**
+   * Stops any work running, and forgets the last result and error, such as
+   * when the settings change: a file made from the old settings never shows.
+   */
   clear(): void;
+  /** The drop zone's button, where focus goes when what had it is gone. */
+  readonly chooser: RefObject<HTMLButtonElement | null>;
 }
 
 /**
@@ -84,7 +93,13 @@ export function useAudioWork(): AudioWork {
   const [cancelled, setCancelled] = useState(false);
   const [result, setResult] = useState<KeptResult>();
   const running = useRef<AbortController>(undefined);
+  const chooser = useRef<HTMLButtonElement>(null);
   useEffect(() => () => running.current?.abort(), []);
+  // Once stopped, the drop zone is enabled again, and takes the focus the
+  // Cancel button had (WCAG 2.4.3).
+  useEffect(() => {
+    if (cancelled) chooser.current?.focus();
+  }, [cancelled]);
   // A result's URL is freed once another replaces it, or the tool goes.
   useEffect(() => {
     if (!result) return;
@@ -103,11 +118,16 @@ export function useAudioWork(): AudioWork {
     let sdk: Sdk | undefined;
     try {
       sdk = await import("./sdk.ts");
+      // Stopped, replaced or left while the SDK loaded: the work never starts.
+      if (running.current !== controller || controller.signal.aborted) return undefined;
       const value = await work(sdk, controller.signal, (fraction) => {
         if (running.current === controller) setProgress(fraction);
       });
-      // Work replaced or stopped while it ran gives nothing, even if it finished.
-      return running.current === controller && !controller.signal.aborted ? value : undefined;
+      // Work replaced or stopped while it ran gives nothing, even if it
+      // finished. Work that makes something to free, such as an opened
+      // recording, frees it when its signal is aborted.
+      if (running.current !== controller || controller.signal.aborted) return undefined;
+      return value;
     } catch (caught) {
       if (running.current !== controller || controller.signal.aborted) return undefined;
       setError(
@@ -148,12 +168,18 @@ export function useAudioWork(): AudioWork {
   }, []);
 
   const clear = useCallback(() => {
+    // Work in flight was asked for before the change, so its file would no
+    // longer match what's on screen: it's stopped, and its value dropped.
+    running.current?.abort();
+    running.current = undefined;
+    setBusy(undefined);
+    setProgress(undefined);
     setResult(undefined);
     setError(undefined);
     setCancelled(false);
   }, []);
 
-  return { busy, progress, error, cancelled, result, run, cancel, fail, finish, clear };
+  return { busy, progress, error, cancelled, result, run, cancel, fail, finish, clear, chooser };
 }
 
 /** Text for files the drop zone turned away. */
@@ -177,6 +203,7 @@ export function AudioDropZone({ work, multiple = false, onFiles }: AudioDropZone
       accept={ACCEPTED_TYPES}
       multiple={multiple}
       disabled={work.busy !== undefined}
+      buttonRef={work.chooser}
       buttonLabel={multiple ? "Choose recordings" : "Choose a recording"}
       hint={multiple ? "or drop audio files here" : "or drop an audio file here"}
       onFiles={onFiles}
@@ -265,16 +292,18 @@ export function ChosenRecording({ recording }: { readonly recording: OpenedRecor
 interface SampleFormatControlProps {
   readonly value: AudioSampleFormat;
   readonly onValueChange: (value: AudioSampleFormat) => void;
+  /** While work runs: the file being made keeps the format it started with. */
+  readonly disabled: boolean;
 }
 
 /** How the new WAV holds its samples. */
-export function SampleFormatControl({ value, onValueChange }: SampleFormatControlProps) {
+export function SampleFormatControl({ value, onValueChange, disabled }: SampleFormatControlProps) {
   return (
     <SegmentedControl
       label="WAV samples"
       value={value}
       onValueChange={onValueChange}
-      options={SAMPLE_FORMATS}
+      options={SAMPLE_FORMATS.map((option) => ({ ...option, disabled }))}
     />
   );
 }

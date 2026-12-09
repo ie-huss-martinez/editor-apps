@@ -1,5 +1,5 @@
 import type { AudioSampleFormat } from "@hussmartinez/audio-sdk";
-import { Button, TextField } from "@hussmartinez/ui/react";
+import { Button, Field, TextField } from "@hussmartinez/ui/react";
 import { useId, useState } from "react";
 import type { OpenedRecording } from "../audio/sdk.ts";
 import { formatTime } from "../audio/time.ts";
@@ -28,6 +28,8 @@ export default function TrimAudio() {
   const [stored, setStored] = useState<Typed>();
   const [sampleFormat, setSampleFormat] = useState<AudioSampleFormat>("pcm16");
   const hint = useId();
+  // Settings hold while a file is read or made: the work uses them as they were.
+  const busy = work.busy !== undefined;
   const typed: Typed | undefined =
     recording &&
     (stored?.recording === recording
@@ -67,28 +69,39 @@ export default function TrimAudio() {
         <>
           <ChosenRecording recording={recording} />
           <div className="app-time-fields">
-            <TextField
-              label="Start"
-              value={typed.start}
-              onValueChange={(start) => type({ start })}
-              autoComplete="off"
-              spellCheck={false}
-              aria-describedby={hint}
-            />
-            <TextField
-              label="End"
-              value={typed.end}
-              onValueChange={(end) => type({ end })}
-              autoComplete="off"
-              spellCheck={false}
-              aria-describedby={hint}
-            />
+            <Field label="Start">
+              {(control) => (
+                <TextField
+                  id={control.id}
+                  value={typed.start}
+                  onValueChange={(start) => type({ start })}
+                  autoComplete="off"
+                  spellCheck={false}
+                  aria-describedby={hint}
+                  disabled={busy}
+                />
+              )}
+            </Field>
+            <Field label="End">
+              {(control) => (
+                <TextField
+                  id={control.id}
+                  value={typed.end}
+                  onValueChange={(end) => type({ end })}
+                  autoComplete="off"
+                  spellCheck={false}
+                  aria-describedby={hint}
+                  disabled={busy}
+                />
+              )}
+            </Field>
           </div>
           <p id={hint} className="app-tool-hint">
             Times in seconds, such as 90.5, or minutes and seconds, such as 1:30.5. The part between
             them is kept.
           </p>
           <SampleFormatControl
+            disabled={busy}
             value={sampleFormat}
             onValueChange={(value) => {
               setSampleFormat(value);
@@ -96,7 +109,7 @@ export default function TrimAudio() {
             }}
           />
           <div className="app-tool-actions">
-            <Button variant="primary" onClick={trim} disabled={work.busy !== undefined}>
+            <Button variant="primary" onClick={trim} disabled={busy}>
               Trim audio
             </Button>
           </div>

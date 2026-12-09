@@ -142,11 +142,13 @@ export interface Wav {
   /** 1 for integer PCM, 3 for floating point. */
   readonly format: number;
   readonly frames: number;
-  /** The first channel's samples, from -1 to 1. */
+  /** Each channel's samples, from -1 to 1. */
+  readonly channelData: readonly Float32Array[];
+  /** The first channel's samples. */
   readonly samples: Float32Array;
 }
 
-/** Reads a WAV, of 16- or 24-bit PCM or 32-bit floats, chunk by chunk. */
+/** Reads a WAV, of 16- or 24-bit PCM or 32-bit floats, chunk by chunk, every channel. */
 export function readWav(bytes: Buffer): Wav {
   if (bytes.toString("ascii", 0, 4) !== "RIFF" || bytes.toString("ascii", 8, 12) !== "WAVE") {
     throw new Error("Not a RIFF WAVE file.");
@@ -170,39 +172,46 @@ export function readWav(bytes: Buffer): Wav {
       if (!fmt) throw new Error("The data chunk comes before the format.");
       const width = fmt.bits / 8;
       const frames = Math.floor(size / (width * fmt.channels));
-      const samples = new Float32Array(frames);
+      const channelData = Array.from({ length: fmt.channels }, () => new Float32Array(frames));
       for (let frame = 0; frame < frames; frame += 1) {
-        const at = body + frame * width * fmt.channels;
-        samples[frame] =
-          fmt.format === 3
-            ? bytes.readFloatLE(at)
-            : fmt.bits === 24
-              ? bytes.readIntLE(at, 3) / 8_388_608
-              : bytes.readInt16LE(at) / 32_768;
+        for (const [channel, samples] of channelData.entries()) {
+          const at = body + (frame * fmt.channels + channel) * width;
+          samples[frame] =
+            fmt.format === 3
+              ? bytes.readFloatLE(at)
+              : fmt.bits === 24
+                ? bytes.readIntLE(at, 3) / 8_388_608
+                : bytes.readInt16LE(at) / 32_768;
+        }
       }
-      return { ...fmt, frames, samples };
+      return { ...fmt, frames, channelData, samples: channelData[0] ?? new Float32Array() };
     }
     offset = body + size + (size % 2);
   }
   throw new Error("The WAV has no data chunk.");
 }
 
-/** The root mean square of samples from one time to another, in seconds. */
-export function rms(wav: Wav, from: number, to: number): number {
+/** The root mean square of one channel's samples from one time to another, in seconds. */
+export function rms(wav: Wav, from: number, to: number, channel = 0): number {
+  const samples = wav.channelData[channel] ?? new Float32Array();
   const start = Math.round(from * wav.rate);
   const end = Math.round(to * wav.rate);
   let sum = 0;
-  for (let frame = start; frame < end; frame += 1) sum += (wav.samples[frame] ?? 0) ** 2;
+  for (let frame = start; frame < end; frame += 1) sum += (samples[frame] ?? 0) ** 2;
   return Math.sqrt(sum / Math.max(1, end - start));
 }
 
-/** A tone's frequency from one time to another, in hertz, from how often it crosses zero upwards. */
-export function frequency(wav: Wav, from: number, to: number): number {
+/**
+ * A tone's frequency on one channel from one time to another, in hertz,
+ * from how often it crosses zero upwards.
+ */
+export function frequency(wav: Wav, from: number, to: number, channel = 0): number {
+  const samples = wav.channelData[channel] ?? new Float32Array();
   const start = Math.round(from * wav.rate);
   const end = Math.round(to * wav.rate);
   let crossings = 0;
   for (let frame = start + 1; frame < end; frame += 1) {
-    if ((wav.samples[frame - 1] ?? 0) < 0 && (wav.samples[frame] ?? 0) >= 0) crossings += 1;
+    if ((samples[frame - 1] ?? 0) < 0 && (samples[frame] ?? 0) >= 0) crossings += 1;
   }
   return crossings / (to - from);
 }

@@ -24,3 +24,19 @@ export function moveItem<Item>(items: readonly Item[], from: number, to: number)
 
 /** The merged file's name. The sources' names stay out of it: there are several. */
 export const MERGED_NAME = "merged.pdf";
+
+/**
+ * What's selected once the item `removed` is gone from `items`: the same
+ * item if it's another, or else the one that took the removed one's place,
+ * or the one before it if it was last, or nothing once the list is empty.
+ */
+export function selectionAfterRemoval(
+  items: readonly { readonly id: string }[],
+  removed: string,
+  selected: string | null,
+): string | null {
+  const index = items.findIndex(({ id }) => id === removed);
+  if (selected !== removed && items.some(({ id }) => id === selected)) return selected;
+  if (index < 0) return selected;
+  return items[index + 1]?.id ?? items[index - 1]?.id ?? null;
+}

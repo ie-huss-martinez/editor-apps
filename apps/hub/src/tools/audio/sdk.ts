@@ -14,7 +14,7 @@ import {
   mixLength,
   planLength,
 } from "@hussmartinez/audio-sdk";
-import { createMessages } from "@hussmartinez/sdk-core";
+import { createMessages, withProcessingTime } from "@hussmartinez/sdk-core";
 import { CODEC_NAMES } from "./files.ts";
 
 /**
@@ -164,7 +164,14 @@ export async function probeRecording(file: File, signal?: AbortSignal): Promise<
   try {
     policy.check("maxFileSize", file.size);
     engine ??= createAudioEngine({ assetsUrl: __AUDIO_SDK_ASSETS_URL__ });
-    const probe = await engine.probe(file, signal ? { signal } : {});
+    const probing = engine;
+    // Under the SDK's time limit, as the session probes: a crafted file
+    // can't keep the worker busy for ever.
+    const probe = await withProcessingTime(
+      policy,
+      (limited) => probing.probe(file, { signal: limited }),
+      signal ? { signal } : {},
+    );
     policy.check("maxChannels", probe.channels);
     policy.check("maxSampleRate", probe.sampleRate);
     policy.check("maxDuration", Math.ceil((probe.frameBound * 1000) / probe.sampleRate));
@@ -249,9 +256,4 @@ export function errorText(error: unknown): string {
     if (name) return `This file is ${name}. ${text}`;
   }
   return text;
-}
-
-/** Whether the work was stopped on purpose, such as by choosing another file. */
-export function isAborted(error: unknown): boolean {
-  return isAudioError(error, "ABORTED");
 }

@@ -40,7 +40,17 @@ export function parseTime(text: string, label: string): ParsedTime {
       error: `${label} has more than 59 in a minutes or seconds place. Use 1:30 for 90 seconds.`,
     };
   }
-  return { ok: true, seconds: hours * 3600 + minutes * 60 + seconds };
+  const total = hours * 3600 + minutes * 60 + seconds;
+  // Hundreds of digits read as Infinity.
+  if (!Number.isFinite(total)) {
+    return { ok: false, error: `${label} is too long a time.` };
+  }
+  return { ok: true, seconds: total };
+}
+
+/** Whole hundredths of a second in a time, rounded down, as the tools show it. */
+function hundredths(seconds: number): number {
+  return Math.floor(Math.max(0, seconds) * 100 + 1e-6);
 }
 
 /**
@@ -50,9 +60,9 @@ export function parseTime(text: string, label: string): ParsedTime {
  * typing it back never asks for more than there is.
  */
 export function formatTime(seconds: number): string {
-  const hundredths = Math.floor(Math.max(0, seconds) * 100 + 1e-6);
-  const fraction = String(hundredths % 100).padStart(2, "0");
-  const whole = Math.floor(hundredths / 100);
+  const shown = hundredths(seconds);
+  const fraction = String(shown % 100).padStart(2, "0");
+  const whole = Math.floor(shown / 100);
   const s = String(whole % 60).padStart(2, "0");
   const m = Math.floor(whole / 60) % 60;
   const h = Math.floor(whole / 3600);
@@ -61,10 +71,9 @@ export function formatTime(seconds: number): string {
 
 /** A length in words, for the status line: "2.5 seconds", "1 minute 30 seconds". */
 export function durationText(seconds: number): string {
-  const hundredths = Math.floor(Math.max(0, seconds) * 100 + 1e-6);
-  const whole = Math.floor(hundredths / 100);
-  const minutes = Math.floor(whole / 60);
-  const rest = (hundredths - minutes * 6000) / 100;
+  const shown = hundredths(seconds);
+  const minutes = Math.floor(shown / 6000);
+  const rest = (shown - minutes * 6000) / 100;
   const restText = `${rest.toLocaleString("en", { maximumFractionDigits: 2 })} ${rest === 1 ? "second" : "seconds"}`;
   if (minutes === 0) return restText;
   const minutesText = `${minutes.toLocaleString("en")} ${minutes === 1 ? "minute" : "minutes"}`;
@@ -77,17 +86,15 @@ export function toFrames(seconds: number, sampleRate: number): number {
 }
 
 /**
- * The frame a typed time stands for in a recording `frames` long, or
- * `undefined` past its end. A time less than a hundredth of a second from
- * the end, either side, is the end: the length the tools show is rounded
- * down to hundredths, so typing it back must reach the last frame.
+ * The frame a typed end stands for in a recording `frames` long, or
+ * `undefined` past its end. The tools show a length rounded down to
+ * hundredths, so that length typed back, as it's prefilled, is the whole
+ * recording, to its last frame. Any other time is the nearest frame, so an
+ * end a few milliseconds short trims them, and one past the end is refused.
  */
-export function frameWithin(
-  seconds: number,
-  frames: number,
-  sampleRate: number,
-): number | undefined {
-  const frame = seconds * sampleRate;
-  if (Math.abs(frame - frames) < sampleRate / 100) return frames;
-  return frame > frames ? undefined : toFrames(seconds, sampleRate);
+export function endFrame(seconds: number, frames: number, sampleRate: number): number | undefined {
+  const shown = hundredths(frames / sampleRate) / 100;
+  if (Math.abs(seconds - shown) < 1e-9) return frames;
+  const frame = toFrames(seconds, sampleRate);
+  return frame > frames ? undefined : frame;
 }

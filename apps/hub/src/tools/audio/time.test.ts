@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { durationText, formatTime, frameWithin, parseTime, toFrames } from "./time.ts";
+import { durationText, endFrame, formatTime, parseTime, toFrames } from "./time.ts";
 
 const seconds = (text: string) => {
   const parsed = parseTime(text, "The start");
@@ -28,6 +28,10 @@ describe("parseTime", () => {
     for (const typed of ["-1", "1:", ":30", "1:2:3:4", "abc", "1.2.3", "1e3", "Infinity"]) {
       expect(seconds(typed), typed).toMatch(/^The start doesn't read as a time\./);
     }
+  });
+
+  it("refuses a time too long to be a number", () => {
+    expect(seconds("9".repeat(400))).toBe("The start is too long a time.");
   });
 
   it("refuses 60 or more in a place after a colon, as a clock does", () => {
@@ -75,12 +79,14 @@ describe("frames", () => {
     expect(toFrames(0.00001, 48_000)).toBe(0);
   });
 
-  it("take a time within a hundredth of the end as the end, and refuse one later", () => {
+  it("take the length as shown, typed back, as the end, and any other time as it is", () => {
     // 2.345 seconds at 1,000 Hz, shown as 0:02.34.
-    expect(frameWithin(2.34, 2_345, 1_000)).toBe(2_345);
-    expect(frameWithin(2.35, 2_345, 1_000)).toBe(2_345);
-    expect(frameWithin(2.33, 2_345, 1_000)).toBe(2_330);
-    expect(frameWithin(2.36, 2_345, 1_000)).toBeUndefined();
-    expect(frameWithin(0, 2_345, 1_000)).toBe(0);
+    expect(endFrame(2.34, 2_345, 1_000)).toBe(2_345);
+    expect(endFrame(2.339, 2_345, 1_000)).toBe(2_339);
+    expect(endFrame(2.345, 2_345, 1_000)).toBe(2_345);
+    expect(endFrame(2.346, 2_345, 1_000)).toBeUndefined();
+    expect(endFrame(0, 2_345, 1_000)).toBe(0);
+    // Shorter than a hundredth, shown as 0:00.00.
+    expect(endFrame(0, 5, 1_000)).toBe(5);
   });
 });

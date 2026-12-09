@@ -235,6 +235,11 @@ input:focus-visible {
   touch-action: none;
 }
 
+/* While the new image is being made, nothing can be marked. */
+.app-image-stage-disabled {
+  cursor: default;
+}
+
 .app-region-fields {
   display: grid;
   grid-template-columns: repeat(
