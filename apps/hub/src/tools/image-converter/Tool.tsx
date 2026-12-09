@@ -24,6 +24,7 @@ export default function ImageConverter() {
   const [image, choose] = useChosenImage(work);
   const [type, setType] = useState<OutputType>("jpeg");
   const [quality, setQuality] = useState(DEFAULT_QUALITY);
+  const busy = work.busy !== undefined;
 
   function convert() {
     if (!image) return;
@@ -73,7 +74,7 @@ export default function ImageConverter() {
               setType(value);
               work.clear();
             }}
-            options={CONVERT_TYPES}
+            options={CONVERT_TYPES.map((option) => ({ ...option, disabled: busy }))}
           />
           {hasQuality(type) ? (
             <Field
@@ -84,6 +85,7 @@ export default function ImageConverter() {
                 min={1}
                 max={100}
                 value={quality}
+                disabled={busy}
                 onValueChange={setQuality}
                 onValueCommit={() => work.clear()}
                 formatValue={(value) => `${value}%`}
@@ -101,7 +103,7 @@ export default function ImageConverter() {
             </p>
           )}
           <div className="app-tool-actions">
-            <Button variant="primary" onClick={convert} disabled={work.busy !== undefined}>
+            <Button variant="primary" onClick={convert} disabled={busy}>
               Convert image
             </Button>
           </div>

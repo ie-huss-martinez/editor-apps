@@ -66,7 +66,7 @@ export interface ImageWork {
   fail(error: string): void;
   /** Keeps an image the work made, for download, in place of the last. */
   finish(result: ImageResult): void;
-  /** Forgets the last result and error, such as when the edits change. */
+  /** Stops any work running, and forgets the last result and error, such as when the edits change. */
   clear(): void;
 }
 
@@ -101,9 +101,15 @@ export function useImageWork(): ImageWork {
     let engine: Engine | undefined;
     try {
       engine = await import("./engine.ts");
-      return await work(engine, controller.signal, (fraction) => {
+      if (running.current !== controller || controller.signal.aborted) return undefined;
+      const value = await work(engine, controller.signal, (fraction) => {
         if (running.current === controller) setProgress(fraction);
       });
+      // Work that was stopped or replaced, but finished anyway, is dropped:
+      // only the latest run may show a result. Work that makes something to
+      // free, such as an opened image, frees it when its signal is aborted.
+      if (running.current !== controller || controller.signal.aborted) return undefined;
+      return value;
     } catch (caught) {
       if (running.current !== controller || controller.signal.aborted) return undefined;
       setError(
@@ -133,6 +139,13 @@ export function useImageWork(): ImageWork {
   }, []);
 
   const clear = useCallback(() => {
+    // Work in flight was asked for before the edit, so its result would no
+    // longer match what's on screen, such as a redaction without the area
+    // just added: it's stopped, and its value dropped.
+    running.current?.abort();
+    running.current = undefined;
+    setBusy(undefined);
+    setProgress(undefined);
     setResult(undefined);
     setError(undefined);
   }, []);

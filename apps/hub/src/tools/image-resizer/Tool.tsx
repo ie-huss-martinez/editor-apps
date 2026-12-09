@@ -37,6 +37,7 @@ export default function ImageResizer() {
       ? stored
       : { id: image.id, width: image.width, height: image.height, percent: 50 });
   const resize = image && typed && resizeOutput({ by, ...typed }, image);
+  const busy = work.busy !== undefined;
 
   function type(change: Partial<Omit<Typed, "id">>) {
     if (!typed) return;
@@ -78,7 +79,7 @@ export default function ImageResizer() {
               setBy(value);
               work.clear();
             }}
-            options={BY}
+            options={BY.map((option) => ({ ...option, disabled: busy }))}
           />
           <div className="app-size-fields">
             {(by === "width" || by === "box") && (
@@ -87,6 +88,7 @@ export default function ImageResizer() {
                   value={typed.width}
                   min={1}
                   max={image.width}
+                  disabled={busy}
                   onValueChange={(width) => type({ width })}
                 />
               </Field>
@@ -97,6 +99,7 @@ export default function ImageResizer() {
                   value={typed.height}
                   min={1}
                   max={image.height}
+                  disabled={busy}
                   onValueChange={(height) => type({ height })}
                 />
               </Field>
@@ -107,6 +110,7 @@ export default function ImageResizer() {
                   value={typed.percent}
                   min={1}
                   max={100}
+                  disabled={busy}
                   onValueChange={(percent) => type({ percent })}
                 />
               </Field>
@@ -118,7 +122,7 @@ export default function ImageResizer() {
               : resize.error}
           </p>
           <div className="app-tool-actions">
-            <Button variant="primary" onClick={save} disabled={work.busy !== undefined}>
+            <Button variant="primary" onClick={save} disabled={busy}>
               Resize image
             </Button>
           </div>
