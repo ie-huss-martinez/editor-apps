@@ -269,3 +269,25 @@ input:focus-visible {
   gap: var(--hm-gap-normal);
   align-items: center;
 }
+
+/* A long piece of work's progress, and the button that stops it. */
+.app-tool-progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hm-gap-normal);
+  align-items: center;
+}
+
+.app-tool-progress > :first-child {
+  flex: 1 1 calc(var(--hm-sidebar-width) / 2);
+}
+
+/* Two times side by side, such as a start and an end, stacked when narrow. */
+.app-time-fields {
+  display: grid;
+  grid-template-columns: repeat(
+      auto-fill,
+      minmax(min(100%, calc(var(--hm-sidebar-width) / 2)), 1fr)
+    );
+  gap: var(--hm-gap-normal);
+}
