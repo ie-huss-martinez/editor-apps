@@ -74,6 +74,22 @@ export function pngText(keyword: string, text: string): Buffer {
   return pngChunk("tEXt", Buffer.from(`${keyword}\0${text}`, "latin1"));
 }
 
+/**
+ * PNG chunks of every kind that carries metadata: text, compressed and
+ * international text, a modification time, and EXIF with a camera and a
+ * place.
+ */
+export function pngMetadata(make: string): Buffer[] {
+  const time = Buffer.from([0x07, 0xea, 12, 9, 10, 30, 0]);
+  return [
+    pngText("Comment", "taken at home"),
+    pngChunk("zTXt", Buffer.concat([Buffer.from("Author\0\0", "latin1"), deflateSync("Someone")])),
+    pngChunk("iTXt", Buffer.from("Description\0\0\0en\0\0in the garden", "utf8")),
+    pngChunk("tIME", time),
+    pngChunk("eXIf", exifTiff(make, [51, 30, 0])),
+  ];
+}
+
 /** The chunks of a PNG, by type, in order. */
 export function pngChunks(bytes: Buffer): string[] {
   const types: string[] = [];
@@ -158,14 +174,10 @@ export function jpegMarkers(bytes: Buffer): number[] {
 }
 
 /**
- * A JPEG with an EXIF segment added after its start: the camera's maker,
- * and where the photo was taken, as GPS tags.
+ * EXIF, as TIFF data: the camera's maker, and where the photo was taken, as
+ * GPS tags.
  */
-export function withExif(
-  jpeg: Buffer,
-  make: string,
-  latitude: readonly [number, number, number],
-): Buffer {
+export function exifTiff(make: string, latitude: readonly [number, number, number]): Buffer {
   const makeBytes = Buffer.from(`${make}\0`, "latin1");
   // TIFF header, IFD0 (2 entries), the maker, the GPS IFD (2 entries), its latitude.
   const ifd0 = 8;
@@ -194,7 +206,16 @@ export function withExif(
     tiff.writeUInt32BE(value, latitudeAt + index * 8);
     tiff.writeUInt32BE(1, latitudeAt + index * 8 + 4);
   });
-  const payload = Buffer.concat([Buffer.from("Exif\0\0", "latin1"), tiff]);
+  return tiff;
+}
+
+/** A JPEG with an EXIF segment added after its start, as {@link exifTiff} writes it. */
+export function withExif(
+  jpeg: Buffer,
+  make: string,
+  latitude: readonly [number, number, number],
+): Buffer {
+  const payload = Buffer.concat([Buffer.from("Exif\0\0", "latin1"), exifTiff(make, latitude)]);
   const head = Buffer.alloc(4);
   head.writeUInt16BE(0xffe1, 0);
   head.writeUInt16BE(payload.length + 2, 2);

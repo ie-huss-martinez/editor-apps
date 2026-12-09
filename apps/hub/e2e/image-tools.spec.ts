@@ -7,9 +7,11 @@ import {
   encodePng,
   imageInfo,
   jpegMarkers,
+  type Pixels,
   paint,
   pixelAt,
   pngChunks,
+  pngMetadata,
   pngText,
   webpChunks,
   withExif,
@@ -115,6 +117,108 @@ function near(a: readonly number[], b: readonly number[]): boolean {
   return a.every((value, index) => Math.abs(value - (b[index] ?? 0)) <= 1);
 }
 
+/** JPEG segments that carry metadata: APP1 to APP15 (EXIF, XMP, ICC, maker data) and comments. */
+const metadataMarkers = (bytes: Buffer) =>
+  jpegMarkers(bytes).filter(
+    (marker) => (marker >= 0xffe1 && marker <= 0xffef) || marker === 0xfffe,
+  );
+
+/** PNG chunks that carry metadata, or a colour profile. */
+const PNG_METADATA = /^(tEXt|iTXt|zTXt|eXIf|tIME|iCCP)$/;
+
+/** WebP chunks that carry metadata, or a colour profile. */
+const WEBP_METADATA = /^(EXIF|XMP |ICCP)$/;
+
+/**
+ * An image of the source's size, written by the browser's own encoder: a
+ * gradient with no red in it, and the secret in pure red. Its type is the
+ * one asked for, or PNG where the browser can't write it.
+ */
+async function encodedInPage(page: Page, type: "image/jpeg" | "image/webp") {
+  const { bytes, written } = await page.evaluate(
+    async ({ type, secret, width, height }) => {
+      const canvas = new OffscreenCanvas(width, height);
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("No 2D context.");
+      const gradient = context.createLinearGradient(0, 0, width, height);
+      gradient.addColorStop(0, "#1e6091");
+      gradient.addColorStop(1, "#2a9d8f");
+      context.fillStyle = gradient;
+      context.fillRect(0, 0, width, height);
+      context.fillStyle = "#ff0000";
+      context.fillRect(secret.x, secret.y, secret.width, secret.height);
+      const blob = await canvas.convertToBlob({ type, quality: 0.95 });
+      return { bytes: [...new Uint8Array(await blob.arrayBuffer())], written: blob.type };
+    },
+    { type, secret: SECRET, width: SOURCE.width, height: SOURCE.height },
+  );
+  return { bytes: Buffer.from(bytes), type: written };
+}
+
+/** An image file's pixels, decoded by the browser, as it shows them. */
+async function decodedInPage(page: Page, bytes: Buffer): Promise<Pixels> {
+  const decoded = await page.evaluate(
+    async (data) => {
+      const bitmap = await createImageBitmap(new Blob([new Uint8Array(data)]));
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("No 2D context.");
+      context.drawImage(bitmap, 0, 0);
+      const {
+        width,
+        height,
+        data: pixels,
+      } = context.getImageData(0, 0, bitmap.width, bitmap.height);
+      return { width, height, data: [...pixels] };
+    },
+    [...bytes],
+  );
+  return { ...decoded, data: Uint8Array.from(decoded.data) };
+}
+
+interface Area {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+const inArea = (area: Area, x: number, y: number, inset = 0) =>
+  x >= area.x + inset &&
+  x < area.x + area.width - inset &&
+  y >= area.y + inset &&
+  y < area.y + area.height - inset;
+
+/** Types an area to cover, and adds it. */
+async function coverByKeyboard(page: Page, area: Area): Promise<void> {
+  await typeNumber(page, "Left", area.x);
+  await typeNumber(page, "Top", area.y);
+  await typeNumber(page, "Width", area.width);
+  await typeNumber(page, "Height", area.height);
+  await page.getByRole("button", { name: "Add this area" }).click();
+}
+
+/**
+ * Checks a lossy file's redaction: inside the area, away from its edges
+ * where the encoder blurs, every pixel is black and opaque; and nowhere is
+ * a pixel of the red secret left.
+ */
+function expectCoveredLossy(pixels: Pixels, area: Area): void {
+  const wrong: string[] = [];
+  let red = 0;
+  for (let y = 0; y < pixels.height; y += 1) {
+    for (let x = 0; x < pixels.width; x += 1) {
+      const [r, g, b, a] = pixelAt(pixels, x, y);
+      if (inArea(area, x, y, 2) && (r > 24 || g > 24 || b > 24 || a !== 255)) {
+        wrong.push(`covered ${x}, ${y} is ${[r, g, b, a].join()}`);
+      }
+      if (r > 150 && g < 90 && b < 90 && a > 0) red += 1;
+    }
+  }
+  expect(wrong.slice(0, 10), "covered pixels").toEqual([]);
+  expect(red, "red pixels of the secret left in the file").toBe(0);
+}
+
 test.describe("Image Converter", () => {
   test("compresses a photo to JPEG without its location or camera, with the SDK's worker from this origin", async ({
     page,
@@ -138,7 +242,7 @@ test.describe("Image Converter", () => {
     // WebKit saves spaces in a name as underscores.
     expect(out.name).toMatch(/^b[ _]holiday[ _]b-converted\.jpg$/);
     expect(out).toMatchObject({ format: "jpeg", width: 240, height: 160 });
-    expect(jpegMarkers(out.bytes)).not.toContain(0xffe1);
+    expect(metadataMarkers(out.bytes)).toEqual([]);
     expect(out.bytes.includes("Exif")).toBe(false);
     expect(out.bytes.includes("TestCam")).toBe(false);
     await expect(page.getByRole("status").first()).toContainText("Done: 240 × 160 pixels, JPEG");
@@ -164,9 +268,7 @@ test.describe("Image Converter", () => {
       width: 160,
       height: 100,
     });
-    expect(
-      pngChunks(out.bytes).filter((type) => /^(tEXt|iTXt|zTXt|eXIf|tIME)$/.test(type)),
-    ).toEqual([]);
+    expect(pngChunks(out.bytes).filter((type) => PNG_METADATA.test(type))).toEqual([]);
     const pixels = decodePng(out.bytes);
     for (const [x, y] of [
       [0, 0],
@@ -214,7 +316,7 @@ test.describe("Image Converter, to WebP", () => {
       width: 160,
       height: 100,
     });
-    expect(webpChunks(out.bytes).filter((type) => type === "EXIF" || type === "XMP ")).toEqual([]);
+    expect(webpChunks(out.bytes).filter((type) => WEBP_METADATA.test(type))).toEqual([]);
   });
 });
 
@@ -358,7 +460,109 @@ test.describe("Redact Image", () => {
     }
     expect(wrong.slice(0, 10), "pixels").toEqual([]);
     expect(secretLeft, "red pixels of the secret left in the file").toBe(0);
-    expect(pngChunks(out.bytes)).not.toContain("tEXt");
+    expect(pngChunks(out.bytes).filter((type) => PNG_METADATA.test(type))).toEqual([]);
+  });
+
+  test("covers a JPEG's area, and leaves out its location and camera", async ({ page }) => {
+    await openTool(page, "redact-image");
+    const source = await encodedInPage(page, "image/jpeg");
+    expect(source.type).toBe("image/jpeg");
+    const photo = withExif(source.bytes, "TestCam", [51, 30, 0]);
+    await page
+      .locator('input[type="file"]')
+      .setInputFiles(imageFile("photo.jpg", "image/jpeg", photo));
+    await expect(page.getByText(/records where it was taken and the camera's details/)).toBeVisible(
+      {
+        timeout: 30_000,
+      },
+    );
+    // Wider than the secret, by the encoder's 16-pixel blocks, whose colour spreads.
+    const area = { x: 24, y: 16, width: 72, height: 56 };
+    await coverByKeyboard(page, area);
+    const out = await madeImage(page, "Redact image");
+    expect(out).toMatchObject({
+      name: "photo-redacted.jpg",
+      format: "jpeg",
+      width: 160,
+      height: 100,
+    });
+    expect(metadataMarkers(out.bytes)).toEqual([]);
+    expect(out.bytes.includes("Exif")).toBe(false);
+    expect(out.bytes.includes("TestCam")).toBe(false);
+    expectCoveredLossy(await decodedInPage(page, out.bytes), area);
+  });
+
+  test("covers a transparent PNG's area with opaque black, and leaves out every metadata chunk", async ({
+    page,
+  }) => {
+    await openTool(page, "redact-image");
+    // Transparent on the left, half see-through on the right, and the secret half see-through.
+    const alpha = paint(160, 100, (x, y) =>
+      isSecret(x, y) ? [255, 0, 0, 128] : x < 80 ? [x, y * 2, 128, 0] : [x, y * 2, 128, 200],
+    );
+    await page
+      .locator('input[type="file"]')
+      .setInputFiles(imageFile("layer.png", "image/png", encodePng(alpha, pngMetadata("TestCam"))));
+    await expect(page.getByText(/This file records/)).toBeVisible({ timeout: 30_000 });
+    await coverByKeyboard(page, SECRET);
+    const out = await madeImage(page, "Redact image");
+    expect(out).toMatchObject({
+      name: "layer-redacted.png",
+      format: "png",
+      width: 160,
+      height: 100,
+    });
+    expect(pngChunks(out.bytes).filter((type) => PNG_METADATA.test(type))).toEqual([]);
+    expect(out.bytes.includes("TestCam")).toBe(false);
+
+    const pixels = decodePng(out.bytes);
+    const wrong: string[] = [];
+    let red = 0;
+    for (let y = 0; y < 100; y += 1) {
+      for (let x = 0; x < 160; x += 1) {
+        const colour = pixelAt(pixels, x, y);
+        const before = pixelAt(alpha, x, y);
+        if (isSecret(x, y)) {
+          if (colour.join() !== "0,0,0,255") wrong.push(`covered ${x}, ${y} is ${colour.join()}`);
+        } else if (colour[3] !== before[3]) {
+          wrong.push(`uncovered ${x}, ${y} has alpha ${colour[3]}, not ${before[3]}`);
+        } else if (
+          before[3] > 0 &&
+          !colour.every((value, index) => Math.abs(value - (before[index] ?? 0)) <= 2)
+        ) {
+          wrong.push(`uncovered ${x}, ${y} changed to ${colour.join()}`);
+        }
+        if (colour[0] > 200 && colour[1] < 50 && colour[2] < 50 && colour[3] > 0) red += 1;
+      }
+    }
+    expect(wrong.slice(0, 10), "pixels").toEqual([]);
+    expect(red, "red pixels of the secret left in the file").toBe(0);
+  });
+
+  test("covers a WebP's area, as a WebP or, where the browser can't write one, a PNG", async ({
+    page,
+  }) => {
+    await openTool(page, "redact-image");
+    const source = await encodedInPage(page, "image/webp");
+    const extension = source.type === "image/webp" ? "webp" : "png";
+    await page
+      .locator('input[type="file"]')
+      .setInputFiles(imageFile(`shot.${extension}`, source.type, source.bytes));
+    const area = { x: 24, y: 16, width: 72, height: 56 };
+    await expect(page.getByRole("button", { name: "Add this area" })).toBeVisible({
+      timeout: 30_000,
+    });
+    await coverByKeyboard(page, area);
+    const out = await madeImage(page, "Redact image");
+    expect(out).toMatchObject({ width: 160, height: 100 });
+    if (out.format === "webp") {
+      expect(out.name).toBe("shot-redacted.webp");
+      expect(webpChunks(out.bytes).filter((type) => WEBP_METADATA.test(type))).toEqual([]);
+    } else {
+      expect(out).toMatchObject({ name: "shot-redacted.png", format: "png" });
+      expect(pngChunks(out.bytes).filter((type) => PNG_METADATA.test(type))).toEqual([]);
+    }
+    expectCoveredLossy(await decodedInPage(page, out.bytes), area);
   });
 
   test("removes an area before redacting, and needs one to redact", async ({ page }) => {
