@@ -1,5 +1,5 @@
 import { Button } from "@hussmartinez/ui/react";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { type Region, regionText } from "../image/region.ts";
 import { RegionFields, RegionStage } from "../image/stage.tsx";
 import {
@@ -29,6 +29,31 @@ export default function RedactImage() {
     image &&
     (stored?.id === image.id ? stored : { id: image.id, covers: [], typed: startingRegion(image) });
   const busy = work.busy !== undefined;
+  const list = useRef<HTMLOListElement>(null);
+  const add = useRef<HTMLButtonElement>(null);
+  // Where focus goes once an area's Remove button, which had it, is gone.
+  const focusNext = useRef<number | "add">(undefined);
+  const covers = marks?.covers;
+
+  useEffect(() => {
+    const target = focusNext.current;
+    if (target === undefined || !covers) return;
+    focusNext.current = undefined;
+    const buttons = list.current?.querySelectorAll<HTMLButtonElement>("li button");
+    (target === "add" ? add.current : buttons?.[target])?.focus();
+  }, [covers]);
+
+  /**
+   * Removes an area, and moves focus to its neighbour's Remove button: the
+   * next one, now in its place, or the one before it, or, for the last
+   * area, Add this area (WCAG 2.4.3).
+   */
+  function remove(index: number) {
+    if (!marks) return;
+    const left = marks.covers.length - 1;
+    focusNext.current = left === 0 ? "add" : Math.min(index, left - 1);
+    update({ covers: marks.covers.filter((_, other) => other !== index) });
+  }
 
   function update(change: Partial<Omit<Marks, "id">>) {
     if (!marks) return;
@@ -74,15 +99,18 @@ export default function RedactImage() {
             onDraw={(region) => update({ covers: [...marks.covers, region] })}
             label={`The image, with ${count === 1 ? "1 area" : `${count} areas`} to cover in black.`}
             aria-describedby={hint}
+            disabled={busy}
           />
           <RegionFields
             legend="Area to cover"
             image={image}
             region={marks.typed}
             onChange={(typed) => update({ typed })}
+            disabled={busy}
           />
           <div className="app-tool-actions">
             <Button
+              ref={add}
               onClick={() => update({ covers: [...marks.covers, marks.typed] })}
               disabled={busy}
             >
@@ -90,7 +118,7 @@ export default function RedactImage() {
             </Button>
           </div>
           {count > 0 && (
-            <ol className="app-region-list" aria-label="Areas to cover">
+            <ol ref={list} className="app-region-list" aria-label="Areas to cover">
               {marks.covers.map((region, index) => (
                 // The areas have no identity but their place in the list.
                 // biome-ignore lint/suspicious/noArrayIndexKey: an area is only ever removed, never moved.
@@ -100,9 +128,7 @@ export default function RedactImage() {
                     size="small"
                     aria-label={`Remove area ${index + 1}`}
                     disabled={busy}
-                    onClick={() =>
-                      update({ covers: marks.covers.filter((_, other) => other !== index) })
-                    }
+                    onClick={() => remove(index)}
                   >
                     Remove
                   </Button>
