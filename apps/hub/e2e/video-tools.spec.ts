@@ -157,14 +157,17 @@ test.describe("Trim Video", () => {
     await page.keyboard.press("Enter");
     await expect(page.getByRole("status")).toHaveText("Stopped.");
     await expect(page.getByRole("progressbar")).toHaveCount(0);
+    // Cancel is gone, so focus goes to the drop zone's button.
+    await expect(page.getByRole("button", { name: "Choose a video" })).toBeFocused();
     await expect(page.getByLabel("Start", { exact: true })).toBeEnabled();
 
     // Removing the video while it's being made stops that too, and nothing arrives later.
     await press(page, "Trim video");
     await expect(page.getByRole("status")).toHaveText("Making the new video…");
-    await page.getByRole("button", { name: "Remove the video" }).click();
+    await press(page, "Remove the video");
     await expect(page.getByRole("progressbar")).toHaveCount(0);
     await expect(page.getByLabel("Start", { exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Choose a video" })).toBeFocused();
     await page.waitForTimeout(2_000);
     await expect(page.getByRole("link", { name: /^Download / })).toHaveCount(0);
     await expect(page.getByRole("status")).toBeEmpty();

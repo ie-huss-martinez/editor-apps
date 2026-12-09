@@ -36,16 +36,15 @@ export default function JoinVideo() {
   const [selected, setSelected] = useState<string | null>(null);
   const [settings, setSettings] = useState<ExportSettings>(DEFAULT_SETTINGS);
   const nextId = useRef(0);
-  const chooseButton = useRef<HTMLButtonElement>(null);
   const busy = work.busy !== undefined;
   const selectedIndex = items.findIndex(({ id }) => id === selected);
-  // Once the list empties, focus goes to where videos are chosen: after the
-  // render, when the button is enabled again and the list's controls gone.
-  const focusChooser = useRef(false);
+  // Set when the list empties: the list, and the control that had focus,
+  // are gone, so focus goes to the drop zone's button once it's enabled.
+  const emptied = useRef(false);
   useEffect(() => {
-    if (!focusChooser.current || busy) return;
-    focusChooser.current = false;
-    chooseButton.current?.focus();
+    if (items.length > 0 || busy || !emptied.current) return;
+    emptied.current = false;
+    work.chooser.current?.focus();
   });
 
   function add(files: File[]) {
@@ -87,7 +86,7 @@ export default function JoinVideo() {
     const left = items.filter((item) => item.id !== id);
     setSelected(selectionAfterRemoval(items, id, selected));
     setItems(left);
-    if (left.length === 0) focusChooser.current = true;
+    if (left.length === 0) emptied.current = true;
   }
 
   /** Stops any work, and empties the list. */
@@ -95,7 +94,7 @@ export default function JoinVideo() {
     work.clear();
     setItems([]);
     setSelected(null);
-    focusChooser.current = true;
+    emptied.current = true;
   }
 
   function join() {
@@ -121,13 +120,7 @@ export default function JoinVideo() {
   const shape = shapeNote(items.map(({ video }) => video));
   return (
     <div className="app-tool-form">
-      <VideoDropZone
-        work={work}
-        multiple
-        hints={items.length === 0}
-        onFiles={add}
-        buttonRef={chooseButton}
-      />
+      <VideoDropZone work={work} multiple hints={items.length === 0} onFiles={add} />
       {items.length > 0 && (
         <>
           <ReorderableList

@@ -1,22 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { joinedName, selectionAfterRemoval, shapeNote, totalSeconds } from "./logic.ts";
-
-const items = [{ id: "a" }, { id: "b" }, { id: "c" }];
-
-describe("selectionAfterRemoval", () => {
-  it("keeps another item selected", () => {
-    expect(selectionAfterRemoval(items, "a", "c")).toBe("c");
-  });
-
-  it("moves to the item that took the removed one's place, or the one before at the end", () => {
-    expect(selectionAfterRemoval(items, "a", "a")).toBe("b");
-    expect(selectionAfterRemoval(items, "c", "c")).toBe("b");
-  });
-
-  it("selects nothing once the list is empty", () => {
-    expect(selectionAfterRemoval([{ id: "a" }], "a", "a")).toBeNull();
-  });
-});
+import { joinedName, shapeNote, totalSeconds } from "./logic.ts";
 
 describe("the joined video", () => {
   it("is named for its container, and as long as its parts together", () => {

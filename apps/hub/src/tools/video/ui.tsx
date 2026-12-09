@@ -90,6 +90,8 @@ export interface VideoWork {
    * change would no longer make what the screen shows.
    */
   clear(): void;
+  /** The drop zone's button, where focus goes when what had it is gone. */
+  readonly chooser: RefObject<HTMLButtonElement | null>;
 }
 
 /**
@@ -105,6 +107,7 @@ export function useVideoWork(): VideoWork {
   const [cancelled, setCancelled] = useState(false);
   const [result, setResult] = useState<KeptResult>();
   const running = useRef<AbortController>(undefined);
+  const chooser = useRef<HTMLButtonElement>(null);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -195,7 +198,7 @@ export function useVideoWork(): VideoWork {
     setCancelled(false);
   }, [stop]);
 
-  return { busy, progress, error, cancelled, result, run, cancel, fail, finish, clear };
+  return { busy, progress, error, cancelled, result, run, cancel, fail, finish, clear, chooser };
 }
 
 /** Text for files the drop zone turned away. */
@@ -286,8 +289,6 @@ interface VideoDropZoneProps {
   /** Whether to say what the tools open and how they work: before anything is chosen. */
   readonly hints: boolean;
   readonly onFiles: (files: File[]) => void;
-  /** The choose button, such as to take focus when a list it fills empties. */
-  readonly buttonRef?: RefObject<HTMLButtonElement | null>;
 }
 
 /**
@@ -295,13 +296,7 @@ interface VideoDropZoneProps {
  * and save. Without WebCodecs, nothing can be chosen, and the page says
  * why.
  */
-export function VideoDropZone({
-  work,
-  multiple = false,
-  hints,
-  onFiles,
-  buttonRef,
-}: VideoDropZoneProps) {
+export function VideoDropZone({ work, multiple = false, hints, onFiles }: VideoDropZoneProps) {
   const support = useBrowserSupport();
   const unsupported = support?.webCodecs === false;
   return (
@@ -314,7 +309,7 @@ export function VideoDropZone({
         hint={multiple ? "or drop video files here" : "or drop a video file here"}
         onFiles={onFiles}
         onFilesRejected={(rejections) => work.fail(rejectionText(rejections))}
-        {...(buttonRef ? { buttonRef } : {})}
+        buttonRef={work.chooser}
       />
       {unsupported && (
         <p className="app-tool-error" data-browser-support="">
@@ -351,7 +346,15 @@ export function useChosenVideo(
 ): [OpenedVideo | undefined, (files: File[]) => void, () => void] {
   const [video, setVideo] = useState<OpenedVideo>();
   const latest = useRef(0);
-  const { run, clear } = work;
+  const { run, clear, chooser } = work;
+  // Set when the video is removed: the controls that had focus are gone, so
+  // focus goes to the drop zone's button once it's enabled again.
+  const removed = useRef(false);
+  useEffect(() => {
+    if (video || !removed.current) return;
+    removed.current = false;
+    chooser.current?.focus();
+  });
   useEffect(() => {
     if (!video) return;
     return () => video.close();
@@ -388,6 +391,7 @@ export function useChosenVideo(
   );
   const remove = useCallback(() => {
     latest.current += 1;
+    removed.current = true;
     clear();
     setVideo(undefined);
   }, [clear]);
@@ -464,10 +468,11 @@ export function focusLost(): boolean {
 }
 
 /**
- * Keeps keyboard focus in the tool as its controls come and go: when the
- * button that started the work is disabled, focus moves to Cancel, and
- * when Cancel goes, to the download or the error. Focus the person put
- * elsewhere is left where it is.
+ * Keeps keyboard focus in the tool as its controls come and go (WCAG
+ * 2.4.3): when the button that started the work is disabled, focus moves
+ * to Cancel, and when Cancel goes, to the download, the error, or, once
+ * stopped, the drop zone's button. Focus the person put elsewhere is left
+ * where it is.
  */
 function useFocusFollowsWork(
   work: VideoWork,
@@ -475,14 +480,15 @@ function useFocusFollowsWork(
   download: RefObject<HTMLAnchorElement | null>,
   error: RefObject<HTMLParagraphElement | null>,
 ): void {
-  const { busy, result } = work;
+  const { busy, result, cancelled, chooser } = work;
   const failed = work.error !== undefined;
   useEffect(() => {
     if (!focusLost()) return;
     if (busy) cancelButton.current?.focus();
     else if (result) download.current?.focus();
     else if (failed) error.current?.focus();
-  }, [busy, result, failed, cancelButton, download, error]);
+    else if (cancelled) chooser.current?.focus();
+  }, [busy, result, failed, cancelled, cancelButton, download, error, chooser]);
 }
 
 /**
