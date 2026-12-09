@@ -40,7 +40,7 @@ function expectedNotFound(problems: Problems, path: string): void {
   if (logged >= 0) problems.errors.splice(logged, 1);
 }
 
-for (const path of ["/", toolPath("merge-pdf"), toolPath("trim-audio")]) {
+for (const path of ["/", toolPath("merge-pdf"), toolPath("trim-audio"), toolPath("trim-video")]) {
   test(`${path} is served with the strict policy and opens no other origin`, async ({ page }) => {
     const response = await page.goto(path);
     expect(response?.status()).toBe(200);
@@ -54,7 +54,7 @@ for (const path of ["/", toolPath("merge-pdf"), toolPath("trim-audio")]) {
     expectPolicyOrigins(headers, "connect-src", []);
     // No blob: or data: images: the image tools draw their previews on a canvas.
     expectPolicyOrigins(headers, "img-src", []);
-    // No media at all: the audio tools play nothing, so default-src 'none' holds.
+    // No media at all: the audio and video tools play nothing, so default-src 'none' holds.
     expect(policy).not.toContain("media-src");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   });
@@ -128,11 +128,12 @@ test("the home page's search filters the cards as you type, and says how many ma
   const search = page.getByRole("searchbox", { name: "Search the tools" });
   await expect(search).toBeFocused();
 
-  // Two tools combine files; another word narrows them to one.
+  // Three tools combine files; another word narrows them to one.
   await page.keyboard.type("combine");
-  await expect(cards).toHaveCount(2);
+  await expect(cards).toHaveCount(3);
   await expect(page.getByRole("link", { name: /^Join Audio\b/ })).toBeVisible();
-  await expect(status).toHaveText("2 tools match.");
+  await expect(page.getByRole("link", { name: /^Join Video\b/ })).toBeVisible();
+  await expect(status).toHaveText("3 tools match.");
   await page.keyboard.type(" pdf");
   await expect(cards).toHaveCount(1);
   await expect(page.getByRole("link", { name: /^Merge PDF\b/ })).toBeVisible();
@@ -313,6 +314,7 @@ test("the sitemap lists the home page and every tool, and robots.txt points to i
   await expectThirdPartyLicenses(page, "@hussmartinez/pdf-sdk");
   await expectThirdPartyLicenses(page, "@hussmartinez/image-sdk");
   await expectThirdPartyLicenses(page, "@hussmartinez/audio-sdk");
+  await expectThirdPartyLicenses(page, "@hussmartinez/video-sdk");
 });
 
 /** The site's own scripts a page loaded, by file name without its hash. */
@@ -342,11 +344,13 @@ test("a page loads only its own code", async ({ page, problems }) => {
     ).toEqual([`tool-${slug}`]);
     // The SDKs load only once a file is chosen: pdf-sdk's core is the PDF
     // tools' `sdk` chunk, image-sdk's the image tools' `engine`, and
-    // audio-sdk's the audio tools' `sdk`.
+    // audio-sdk's and video-sdk's their tools' `sdk`.
     expect(
       loaded.filter((name) => name === "sdk" || name === "engine"),
       `${slug} (${category})`,
     ).toEqual([]);
   }
-  expect(problems.requests.filter((url) => /\/(pdf|image|audio)-sdk\//.test(url))).toEqual([]);
+  expect(problems.requests.filter((url) => /\/(pdf|image|audio|video)-sdk\//.test(url))).toEqual(
+    [],
+  );
 });

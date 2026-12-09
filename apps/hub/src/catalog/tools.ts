@@ -14,6 +14,7 @@ export const CATEGORIES = [
   { id: "pdf", name: "PDF" },
   { id: "images", name: "Images" },
   { id: "audio", name: "Audio" },
+  { id: "video", name: "Video" },
   { id: "developer", name: "Developer" },
 ] as const;
 
@@ -132,6 +133,42 @@ export const TOOLS = [
       "Sets how long the sound takes to rise from silence at the start and to fall to silence at the end, evenly, and saves the result as a WAV file. The middle is left as it is.",
     category: "audio",
     keywords: ["fade in", "fade out", "volume", "smooth", "mp3", "wav", "sound", "music"],
+  },
+  {
+    slug: "trim-video",
+    name: "Trim Video",
+    line: "Cut a video down to the part between two times.",
+    about:
+      "Type where the part you want starts and ends, in seconds or minutes and seconds, and save just that part as an MP4 or WebM file. The video is read and encoded again on this device, and never uploaded.",
+    category: "video",
+    keywords: ["cut", "crop", "clip", "shorten", "mp4", "mov", "webm", "movie", "film"],
+  },
+  {
+    slug: "join-video",
+    name: "Join Video",
+    line: "Combine several videos into one, in the order you choose.",
+    about:
+      "Puts each video straight after the one before it, in one MP4 or WebM file, at the first one's size and frame rate. A video of another shape is fitted inside, with black bars.",
+    category: "video",
+    keywords: ["merge", "combine", "concatenate", "append", "mp4", "mov", "webm", "movie", "clips"],
+  },
+  {
+    slug: "rotate-video",
+    name: "Rotate Video",
+    line: "Turn a video a quarter or half turn, such as one filmed sideways.",
+    about:
+      "Turns the picture 90° either way or 180°, and saves the result as a new MP4 or WebM file, with its width and height swapped for a quarter turn so nothing is cut or boxed in.",
+    category: "video",
+    keywords: ["turn", "flip", "sideways", "portrait", "landscape", "orientation", "mp4", "mov"],
+  },
+  {
+    slug: "mute-video",
+    name: "Mute Video",
+    line: "Remove the sound from a video.",
+    about:
+      "Saves a copy of the video with no sound track at all, as an MP4 or WebM file. The picture is kept, encoded again on this device.",
+    category: "video",
+    keywords: ["remove audio", "silent", "no sound", "strip audio", "mp4", "mov", "webm"],
   },
   {
     slug: "json-formatter",
