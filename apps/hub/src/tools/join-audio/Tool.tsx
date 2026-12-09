@@ -1,6 +1,6 @@
 import type { AudioSampleFormat } from "@hussmartinez/audio-sdk";
 import { Button, ReorderableList, ReorderableListItem } from "@hussmartinez/ui/react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CODEC_NAMES } from "../audio/files.ts";
 import type { ProbedRecording } from "../audio/sdk.ts";
 import { formatTime } from "../audio/time.ts";
@@ -12,7 +12,13 @@ import {
   useAudioWork,
   WorkStatus,
 } from "../audio/ui.tsx";
-import { JOINED_NAME, MIN_TO_JOIN, moveItem, totalSeconds } from "./logic.ts";
+import {
+  JOINED_NAME,
+  MIN_TO_JOIN,
+  moveItem,
+  selectionAfterRemoval,
+  totalSeconds,
+} from "./logic.ts";
 
 interface Item {
   readonly id: string;
@@ -27,6 +33,14 @@ export default function JoinAudio() {
   const nextId = useRef(0);
   const busy = work.busy !== undefined;
   const selectedIndex = items.findIndex(({ id }) => id === selected);
+  // Set when the last recording is removed: the list, and the control that
+  // had focus, are gone, so focus goes to the drop zone's button (WCAG 2.4.3).
+  const emptied = useRef(false);
+  useEffect(() => {
+    if (items.length > 0 || !emptied.current) return;
+    emptied.current = false;
+    work.chooser.current?.focus();
+  }, [items, work.chooser]);
 
   function add(files: File[]) {
     void work
@@ -49,7 +63,11 @@ export default function JoinAudio() {
       });
   }
 
+  // The list doesn't change while files are read or joined: the work uses
+  // the list as it was when it started. The list's keys and the buttons
+  // both come here.
   function move(id: string, to: number) {
+    if (busy) return;
     work.clear();
     setItems((current) =>
       moveItem(
@@ -61,7 +79,10 @@ export default function JoinAudio() {
   }
 
   function remove(id: string) {
+    if (busy) return;
     work.clear();
+    setSelected(selectionAfterRemoval(items, id, selected));
+    if (items.length === 1) emptied.current = true;
     setItems((current) => current.filter((item) => item.id !== id));
   }
 
@@ -124,11 +145,7 @@ export default function JoinAudio() {
             <Button
               aria-keyshortcuts="Delete"
               disabled={busy || selectedIndex < 0}
-              onClick={() => {
-                if (!selected) return;
-                setSelected(items[selectedIndex + 1]?.id ?? items[selectedIndex - 1]?.id ?? null);
-                remove(selected);
-              }}
+              onClick={() => selected && remove(selected)}
             >
               Remove
             </Button>
@@ -137,6 +154,7 @@ export default function JoinAudio() {
             {`Together about ${formatTime(totalSeconds(items.map(({ recording }) => recording)))}. Each recording follows the one before it, at the first one's sample rate.`}
           </p>
           <SampleFormatControl
+            disabled={busy}
             value={sampleFormat}
             onValueChange={(value) => {
               setSampleFormat(value);
