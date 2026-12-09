@@ -1,6 +1,6 @@
 import type { AudioKeepRangeCommand } from "@hussmartinez/audio-sdk";
 import { audioOutputName } from "../audio/files.ts";
-import { formatTime, frameWithin, parseTime } from "../audio/time.ts";
+import { endFrame, formatTime, parseTime, toFrames } from "../audio/time.ts";
 
 /** The part of a recording to keep, in frames: from `start`, up to but not including `end`. */
 export type TrimRange =
@@ -19,21 +19,23 @@ export function trimRange(
 ): TrimRange {
   const start = parseTime(startText, "The start");
   if (!start.ok) return start;
-  const end = parseTime(endText, "The end");
-  if (!end.ok) return end;
+  const endTime = parseTime(endText, "The end");
+  if (!endTime.ok) return endTime;
   const length = formatTime(frames / sampleRate);
-  const startFrame = frameWithin(start.seconds, frames, sampleRate);
-  const endFrame = frameWithin(end.seconds, frames, sampleRate);
-  if (startFrame === undefined || startFrame >= frames) {
-    return { ok: false, error: `The start is after the recording ends, at ${length}.` };
+  // The start is never moved: a start just before the end keeps those last
+  // frames, even in a recording shorter than a hundredth of a second.
+  const startFrame = toFrames(start.seconds, sampleRate);
+  if (startFrame >= frames) {
+    return { ok: false, error: `The start is at or after the recording's end, at ${length}.` };
   }
-  if (endFrame === undefined) {
+  const end = endFrame(endTime.seconds, frames, sampleRate);
+  if (end === undefined) {
     return { ok: false, error: `The end is after the recording ends, at ${length}.` };
   }
-  if (endFrame <= startFrame) {
+  if (end <= startFrame) {
     return { ok: false, error: "The end must be after the start." };
   }
-  return { ok: true, start: startFrame, end: endFrame };
+  return { ok: true, start: startFrame, end };
 }
 
 /** The edit that keeps the range, as audio-sdk takes it. */
