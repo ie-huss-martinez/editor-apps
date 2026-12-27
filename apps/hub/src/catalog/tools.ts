@@ -13,6 +13,7 @@
 export const CATEGORIES = [
   { id: "pdf", name: "PDF" },
   { id: "images", name: "Images" },
+  { id: "audio", name: "Audio" },
   { id: "developer", name: "Developer" },
 ] as const;
 
@@ -104,6 +105,33 @@ export const TOOLS = [
       "Covers the areas you mark with solid black in a new image. The pixels beneath are replaced, not hidden under a layer, so nothing in the new file brings them back.",
     category: "images",
     keywords: ["black out", "censor", "hide", "anonymise", "privacy", "screenshot"],
+  },
+  {
+    slug: "trim-audio",
+    name: "Trim Audio",
+    line: "Cut a recording down to the part between two times.",
+    about:
+      "Type where the part you want starts and ends, in seconds or minutes and seconds, and save just that part as a WAV file. The recording is read on this device, and never uploaded.",
+    category: "audio",
+    keywords: ["cut", "crop", "clip", "shorten", "mp3", "wav", "sound", "music", "ringtone"],
+  },
+  {
+    slug: "join-audio",
+    name: "Join Audio",
+    line: "Combine several recordings into one, in the order you choose.",
+    about:
+      "Puts each recording straight after the one before it, in one WAV file. Recordings at another sample rate are converted to the first one's, and a mono one joins a stereo one in both channels.",
+    category: "audio",
+    keywords: ["merge", "combine", "concatenate", "append", "mp3", "wav", "sound", "music"],
+  },
+  {
+    slug: "fade-audio",
+    name: "Fade Audio",
+    line: "Fade a recording in from silence and out to silence.",
+    about:
+      "Sets how long the sound takes to rise from silence at the start and to fall to silence at the end, evenly, and saves the result as a WAV file. The middle is left as it is.",
+    category: "audio",
+    keywords: ["fade in", "fade out", "volume", "smooth", "mp3", "wav", "sound", "music"],
   },
   {
     slug: "json-formatter",

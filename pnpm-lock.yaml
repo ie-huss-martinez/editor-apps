@@ -335,6 +335,9 @@ importers:
 
   apps/hub:
     dependencies:
+      '@hussmartinez/audio-sdk':
+        specifier: 0.12.1
+        version: 0.12.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@hussmartinez/image-sdk':
         specifier: 0.13.1
         version: 0.13.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
