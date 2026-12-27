@@ -9,13 +9,15 @@ import { appConfig } from "./src/app.config.ts";
 import { brandTheme } from "./src/theme.ts";
 
 // The PDF tools run pdf-sdk's headless core, the image tools image-sdk's,
-// and the audio tools audio-sdk's, whose workers, WebAssembly and data files
-// are served from the site's own origin, each under its SDK's version.
+// the audio tools audio-sdk's and the video tools video-sdk's, whose
+// workers, WebAssembly and data files are served from the site's own
+// origin, each under its SDK's version.
 const pdfSdk = sdkPackageAssets("@hussmartinez/pdf-sdk", import.meta.url);
 const imageSdk = sdkPackageAssets("@hussmartinez/image-sdk", import.meta.url);
 const audioSdk = sdkPackageAssets("@hussmartinez/audio-sdk", import.meta.url);
+const videoSdk = sdkPackageAssets("@hussmartinez/video-sdk", import.meta.url);
 // Absolute first: a relative directory has no node_modules to find.
-const sdkRoots = [pdfSdk, imageSdk, audioSdk]
+const sdkRoots = [pdfSdk, imageSdk, audioSdk, videoSdk]
   .map(({ from }) => packageRoot(`${from}/x`))
   .filter((root) => root !== undefined);
 
@@ -34,12 +36,20 @@ export default defineConfig({
       { assets: pdfSdk, define: "__PDF_SDK_ASSETS_URL__" },
       { assets: imageSdk, define: "__IMAGE_SDK_ASSETS_URL__" },
       { assets: audioSdk, define: "__AUDIO_SDK_ASSETS_URL__" },
+      { assets: videoSdk, define: "__VIDEO_SDK_ASSETS_URL__" },
     ]),
     // WebAssembly for the PDF SDK's qpdf and pdf.js decoders: nothing else is
     // opened. The image tools draw their previews on a canvas, from bitmaps
     // the SDK decodes, so img-src stays 'self', with no blob: or data:. The
-    // audio tools play nothing, so media-src stays closed.
-    responseHeaders({ wasm: true }, [`${pdfSdk.url}*`, `${imageSdk.url}*`, `${audioSdk.url}*`]),
+    // audio and video tools play nothing, so media-src stays closed; the
+    // video tools' WebCodecs run in video-sdk's workers, which need only
+    // worker-src 'self'.
+    responseHeaders({ wasm: true }, [
+      `${pdfSdk.url}*`,
+      `${imageSdk.url}*`,
+      `${audioSdk.url}*`,
+      `${videoSdk.url}*`,
+    ]),
   ],
   build: {
     // Every stylesheet is a file: the policy allows no inline style.

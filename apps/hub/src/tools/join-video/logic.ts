@@ -1,0 +1,37 @@
+import type { VideoExportContainer } from "@hussmartinez/video-sdk";
+
+/**
+ * What Join Video works out without a browser. The order is the person's:
+ * the list is reordered with `moveItem`, and keeps a selection with
+ * `selectionAfterRemoval`, which Merge PDF's list uses too.
+ */
+
+export { moveItem, selectionAfterRemoval } from "../merge-pdf/logic.ts";
+
+/** The joined file's name. The sources' names stay out of it: there are several. */
+export function joinedName(container: VideoExportContainer): string {
+  return `joined.${container}`;
+}
+
+/** The fewest videos worth joining. */
+export const MIN_TO_JOIN = 2;
+
+/** How long the videos are together, in seconds, as their probes found. */
+export function totalSeconds(videos: readonly { readonly seconds: number }[]): number {
+  return videos.reduce((total, { seconds }) => total + seconds, 0);
+}
+
+/**
+ * What the videos differ in that joining changes, as text, or `undefined`
+ * when they match: each is fitted inside the first one's picture, with
+ * bars where its shape differs.
+ */
+export function shapeNote(
+  videos: readonly { readonly width: number; readonly height: number }[],
+): string | undefined {
+  const [first, ...rest] = videos;
+  if (!first || rest.every(({ width, height }) => width * first.height === height * first.width)) {
+    return undefined;
+  }
+  return `The videos aren't all the same shape. Each is fitted inside the first one's ${first.width.toLocaleString("en")} × ${first.height.toLocaleString("en")} picture, with black bars where its shape differs.`;
+}
