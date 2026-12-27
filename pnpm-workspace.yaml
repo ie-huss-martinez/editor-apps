@@ -12,7 +12,7 @@ packages:
 # moves its SDK on its own schedule, within the ui version set here.
 catalog:
   "@biomejs/biome": 2.6.8
-  "@commitlint/cli": 21.2.4
+  "@commitlint/cli": 21.3.0
   "@hussmartinez/sdk-config": 0.13.8
   "@hussmartinez/sdk-core": 0.4.9
   "@hussmartinez/ui": 0.17.1
