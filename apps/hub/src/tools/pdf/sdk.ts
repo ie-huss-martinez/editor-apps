@@ -36,7 +36,7 @@ export interface OpenedPdf {
  */
 export async function openPdf(file: File, signal?: AbortSignal): Promise<OpenedPdf> {
   policy.check("maxFileSize", file.size);
-  engine ??= createPdfJsEngine({ assetsUrl: __SDK_ASSETS_URL__ });
+  engine ??= createPdfJsEngine({ assetsUrl: __PDF_SDK_ASSETS_URL__ });
   const document = await engine.open(await file.arrayBuffer(), {
     transfer: true,
     ...(signal ? { signal } : {}),
@@ -73,7 +73,7 @@ export async function buildPdf(
       bytes: new Uint8Array(await file.arrayBuffer()),
     })),
   );
-  processor ??= createPdfProcessor({ assetsUrl: __SDK_ASSETS_URL__ });
+  processor ??= createPdfProcessor({ assetsUrl: __PDF_SDK_ASSETS_URL__ });
   const bytes = await processor.build(
     { ...job, sources },
     {

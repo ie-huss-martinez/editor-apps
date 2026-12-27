@@ -14,6 +14,7 @@
     "deploy": "wrangler deploy"
   },
   "dependencies": {
+    "@hussmartinez/image-sdk": "0.13.1",
     "@hussmartinez/pdf-sdk": "0.8.2",
     "@hussmartinez/sdk-core": "catalog:",
     "@hussmartinez/ui": "catalog:",

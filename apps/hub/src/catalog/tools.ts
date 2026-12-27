@@ -12,6 +12,7 @@
 /** The groups the home page lists the tools under, in order. */
 export const CATEGORIES = [
   { id: "pdf", name: "PDF" },
+  { id: "images", name: "Images" },
   { id: "developer", name: "Developer" },
 ] as const;
 
@@ -67,6 +68,42 @@ export const TOOLS = [
       "Saves a new PDF without the pages you list, such as 2, 5-6. The other pages keep their order, and the original file isn't changed.",
     category: "pdf",
     keywords: ["remove pages", "drop pages", "trim", "page range", "pdf"],
+  },
+  {
+    slug: "image-converter",
+    name: "Image Converter",
+    line: "Convert and compress images to JPEG, PNG or WebP.",
+    about:
+      "Saves a copy in the format you choose, at the quality you choose for JPEG and WebP. The copy leaves out where and when the photo was taken, and the camera's details.",
+    category: "images",
+    keywords: ["compress", "jpg", "png", "webp", "heic", "change format", "remove exif", "image"],
+  },
+  {
+    slug: "image-resizer",
+    name: "Image Resizer",
+    line: "Make an image smaller, by width, height or percentage.",
+    about:
+      "Scales an image down to the width or height you give, to fit inside a box, or by a percentage, keeping its proportions. The original file isn't changed.",
+    category: "images",
+    keywords: ["resize", "scale", "shrink", "smaller", "dimensions", "pixels", "photo"],
+  },
+  {
+    slug: "crop-image",
+    name: "Crop Image",
+    line: "Cut an image down to the area you mark.",
+    about:
+      "Drag across the picture, or type the area in pixels, and save just that part as a new image, in the original's format.",
+    category: "images",
+    keywords: ["trim", "cut", "crop photo", "select area", "picture"],
+  },
+  {
+    slug: "redact-image",
+    name: "Redact Image",
+    line: "Black out parts of an image so they can't be recovered.",
+    about:
+      "Covers the areas you mark with solid black in a new image. The pixels beneath are replaced, not hidden under a layer, so nothing in the new file brings them back.",
+    category: "images",
+    keywords: ["black out", "censor", "hide", "anonymise", "privacy", "screenshot"],
   },
   {
     slug: "json-formatter",

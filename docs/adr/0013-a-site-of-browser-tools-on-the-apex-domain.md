@@ -54,12 +54,13 @@ The third is the decision.
 
 ### The same headers as the editors
 
-- **`_headers` is written by the build** from build-config's `securityHeaders`, the editors' builder: the policy starts at `default-src 'none'`, and opens only `'wasm-unsafe-eval'`, for the PDF SDK's WebAssembly. It names no other origin, and allows no `blob:` or `data:` image, since the tools show none; a tool that does opens them when it comes.
+- **`_headers` is written by the build** from build-config's `securityHeaders`, the editors' builder: the policy starts at `default-src 'none'`, and opens only `'wasm-unsafe-eval'`, for the PDF SDK's WebAssembly. It names no other origin, and allows no `blob:` or `data:` image: the image tools draw theirs on a canvas.
 - **Hashed files are cached as immutable:** Astro's under `/_astro/`, and the SDK's under its version.
 
 ### Media tools on the family's headless SDKs
 
-- **A media tool runs the family's SDK, headless:** the PDF tools run pdf-sdk's core, without its editor. Image, audio and video tools will run their SDKs the same way. Small text and developer tools will use headless SDKs of their own, beginning with text-sdk in the sdk-core repository.
+- **A media tool runs the family's SDK, headless:** the PDF tools run pdf-sdk's core, and the image tools image-sdk's, without their editors. Audio and video tools will run their SDKs the same way.
+- **The image tools show pictures without opening the policy:** they draw the chosen image and the new one on a canvas, from bitmaps the SDK decodes, so `img-src` stays `'self'`, with no `blob:` or `data:`. build-config's `inlineImages` would open both together, which the tools don't need. Small text and developer tools will use headless SDKs of their own, beginning with text-sdk in the sdk-core repository.
 - **An SDK's workers, WebAssembly and data are served from the site's own origin,** under the SDK's version, such as `/pdf-sdk/0.8.2/`, as the editors serve them. The build copies them there, and the `hm-self-hosted` condition leaves the copies the SDK would otherwise inline out of the bundle. The policy then needs no `blob:` worker, and an upgrade can't meet a stale cached file.
 - **`third-party-licenses.txt` is generated from the browser bundle and the SDK's assets,** as in the editors.
 
