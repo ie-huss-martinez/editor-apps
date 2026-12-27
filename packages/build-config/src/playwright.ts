@@ -37,6 +37,18 @@ export interface SmokeOptions {
   readonly port: number;
   /** The browsers the app supports. Its SDK decides: a codec or an API may be missing in one. */
   readonly engines: readonly Engine[];
+  /**
+   * The command that serves the app's build at `127.0.0.1` on `port`, with
+   * production's headers. By default `vite preview`, which sends the
+   * headers of the `editorApp` plugin; an app built another way, such as
+   * the hub with Astro, gives its own.
+   */
+  readonly serve?: (port: number) => string;
+}
+
+/** `vite preview`, for an app built with the `editorApp` plugin. */
+function vitePreview(port: number): string {
+  return `pnpm exec vite preview --host 127.0.0.1 --port ${port} --strictPort`;
 }
 
 /**
@@ -45,11 +57,16 @@ export interface SmokeOptions {
  * change, every engine the app supports.
  *
  * By default it tests the app's build, served by `vite preview` with the
- * headers of the `editorApp` plugin: build the app first. With
+ * headers of the `editorApp` plugin, or by the app's own `serve` command:
+ * build the app first. With
  * `SMOKE_BASE_URL`, such as the app's production address, it tests that
  * deployment instead, and starts no server.
  */
-export function smokeConfig({ port, engines }: SmokeOptions): PlaywrightTestConfig {
+export function smokeConfig({
+  port,
+  engines,
+  serve = vitePreview,
+}: SmokeOptions): PlaywrightTestConfig {
   const run = process.env.SMOKE_ENGINES === "all" ? engines : engines.slice(0, 1);
   const deployment = process.env.SMOKE_BASE_URL;
   const url = deployment ? new URL(deployment).origin : `http://127.0.0.1:${port}`;
@@ -75,7 +92,7 @@ export function smokeConfig({ port, engines }: SmokeOptions): PlaywrightTestConf
       ? {}
       : {
           webServer: webServersFor({
-            command: `pnpm exec vite preview --host 127.0.0.1 --port ${port} --strictPort`,
+            command: serve(port),
             url,
             reuseExistingServer: !process.env.CI,
             timeout: 60_000,

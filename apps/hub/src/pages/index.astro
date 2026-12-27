@@ -1,0 +1,61 @@
+---
+import { appConfig } from "../app.config.ts";
+import { CATEGORIES, searchText, toolPath, toolsIn } from "../catalog/tools.ts";
+import Base from "../layouts/Base.astro";
+
+const groups = CATEGORIES.map(({ id, name }) => ({ id, name, tools: toolsIn(id) }));
+---
+
+<Base title={`${appConfig.title}: free tools that run in your browser`} description={appConfig.tagline}>
+  <h1>{appConfig.title}</h1>
+  <p class="app-lede">{appConfig.tagline}</p>
+
+  {/* Shown by search.ts: without scripts, the page is the full list. */}
+  <search class="app-search" hidden>
+    <label class="app-search-label" for="app-search-input">Search the tools</label>
+    <input
+      id="app-search-input"
+      class="app-search-input"
+      type="search"
+      autocomplete="off"
+      spellcheck="false"
+      enterkeyhint="search"
+    />
+    <p class="app-search-status" role="status"></p>
+  </search>
+
+  {
+    groups.map(({ id, name, tools }) => (
+      <section class="app-tool-group" aria-labelledby={`app-group-${id}`}>
+        <h2 id={`app-group-${id}`}>{name}</h2>
+        <ul class="app-tool-list">
+          {tools.map((tool) => (
+            <li data-search={searchText(tool)}>
+              <a class="app-tool-card" href={toolPath(tool.slug)}>
+                <span class="app-tool-card-name">{tool.name}</span>
+                <span class="app-tool-card-line">{tool.line}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))
+  }
+  <section class="app-tool-group" aria-labelledby="app-group-editors">
+    <h2 id="app-group-editors">Editors</h2>
+    <ul class="app-tool-list">
+      {
+        appConfig.editors.map((editor) => (
+          <li data-search={`${editor.name} ${editor.line} editor`.toLowerCase()}>
+            <a class="app-tool-card" href={editor.url}>
+              <span class="app-tool-card-name">{editor.name}</span>
+              <span class="app-tool-card-line">{editor.line}</span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+</Base>
+
+<script src="../search.ts"></script>

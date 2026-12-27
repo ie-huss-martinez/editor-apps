@@ -1,0 +1,38 @@
+{
+  "name": "@editor-apps/hub",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "The site on the apex domain: small tools that run in the browser, one page each, and links to the editors, with no ads or analytics (docs/adr/0013).",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro check && astro build",
+    "typecheck": "astro check",
+    "test": "vitest run",
+    "preview": "node preview/serve.ts --port 4188",
+    "test:e2e": "hm-in-image playwright test",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "@hussmartinez/pdf-sdk": "0.8.2",
+    "@hussmartinez/sdk-core": "catalog:",
+    "@hussmartinez/ui": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "@astrojs/react": "7.1.9",
+    "@editor-apps/build-config": "workspace:*",
+    "@hussmartinez/sdk-config": "catalog:",
+    "@playwright/test": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "astro": "7.4.14",
+    "happy-dom": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "wrangler": "catalog:"
+  }
+}

@@ -12,3 +12,5 @@ playwright-report
 !.env.example
 .dev.vars
 .dev.vars.*
+# Astro's generated types.
+.astro
