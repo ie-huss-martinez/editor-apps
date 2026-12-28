@@ -1,12 +1,11 @@
-import { ButtonLink, FileDropZone, type FileRejection, ProgressBar } from "@hussmartinez/ui/react";
+import type { FileRejection } from "@hussmartinez/ui/react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { appConfig } from "../../app.config.ts";
-import { pageCountText } from "./pages.ts";
 import type { OpenedPdf } from "./sdk.ts";
 
 /**
- * What the four PDF tools share on screen: choosing files, the work's
- * progress and errors, the download, and the way to the PDF editor.
+ * What the four PDF tools share in their state: the work with the SDK, its
+ * result and errors, and the PDF a single-file tool has chosen. What they
+ * share on screen is in `flow.tsx`.
  *
  * Nothing here touches the browser while rendering, so each tool renders to
  * HTML at build time and hydrates to the same markup. The SDK loads only
@@ -48,6 +47,8 @@ export interface PdfWork {
   fail(error: string): void;
   /** Keeps a PDF the work made, for download, in place of the last. */
   finish(result: PdfResult): void;
+  /** Puts the result away, to go back to the work. */
+  dismiss(): void;
 }
 
 /**
@@ -116,7 +117,9 @@ export function usePdfWork(): PdfWork {
     setResult({ ...made, url: URL.createObjectURL(made.blob) });
   }, []);
 
-  return { busy, progress, error, result, run, fail, finish };
+  const dismiss = useCallback(() => setResult(undefined), []);
+
+  return { busy, progress, error, result, run, fail, finish, dismiss };
 }
 
 /** Text for files the drop zone turned away. */
@@ -127,34 +130,15 @@ export function rejectionText(rejections: readonly FileRejection[]): string {
   return "That isn't a PDF. Choose a file whose name ends in .pdf.";
 }
 
-interface PdfDropZoneProps {
-  readonly work: PdfWork;
-  readonly multiple?: boolean;
-  readonly onFiles: (files: File[]) => void;
-}
-
-/** Where a person chooses or drops their PDFs. */
-export function PdfDropZone({ work, multiple = false, onFiles }: PdfDropZoneProps) {
-  return (
-    <FileDropZone
-      accept="application/pdf,.pdf"
-      multiple={multiple}
-      disabled={work.busy !== undefined}
-      buttonLabel={multiple ? "Choose PDFs" : "Choose a PDF"}
-      hint={multiple ? "or drop PDF files here" : "or drop a PDF here"}
-      onFiles={onFiles}
-      onFilesRejected={(rejections) => work.fail(rejectionText(rejections))}
-    />
-  );
-}
-
 /**
  * A single-file tool's PDF: the one chosen, once it has opened. Choosing
- * another replaces it.
+ * another replaces it, and the replaced one, and the one left when the tool
+ * goes, frees what its thumbnails hold.
  */
 export function useChosenPdf(work: PdfWork): [OpenedPdf | undefined, (files: File[]) => void] {
   const [pdf, setPdf] = useState<OpenedPdf>();
   const { run } = work;
+  useEffect(() => () => pdf?.thumbs.release(), [pdf]);
   const choose = useCallback(
     (files: File[]) => {
       const [file] = files;
@@ -167,68 +151,4 @@ export function useChosenPdf(work: PdfWork): [OpenedPdf | undefined, (files: Fil
     [run],
   );
   return [pdf, choose];
-}
-
-/** The chosen file's name, shown only as text, and its pages. */
-export function ChosenFile({ pdf }: { readonly pdf: OpenedPdf }) {
-  return (
-    <p className="app-pdf-file">
-      <span className="app-pdf-file-name">{pdf.file.name}</span>{" "}
-      <span className="app-pdf-file-pages">{pageCountText(pdf.pageCount)}</span>
-    </p>
-  );
-}
-
-/**
- * The work's progress, its error, and the download once it's done. The
- * status line is always in the page, so screen readers announce what
- * changes in it.
- */
-export function WorkStatus({ work }: { readonly work: PdfWork }) {
-  return (
-    <>
-      <div role="status" className="app-pdf-status">
-        {work.busy === "reading" && "Reading the PDF…"}
-        {work.busy === "building" && "Making the new PDF…"}
-        {work.result &&
-          `Done: ${pageCountText(work.result.pageCount)}. The new PDF is ready to download.`}
-      </div>
-      {work.busy && (
-        <ProgressBar
-          label={work.busy === "reading" ? "Reading the PDF" : "Making the new PDF"}
-          {...(work.progress === undefined ? {} : { value: work.progress, max: 1 })}
-        />
-      )}
-      {work.error && (
-        <p className="app-tool-error" role="alert">
-          {work.error}
-        </p>
-      )}
-      {work.result && <Download result={work.result} />}
-    </>
-  );
-}
-
-/** A link that saves the result. */
-function Download({ result }: { readonly result: KeptResult }) {
-  return (
-    <p className="app-pdf-download">
-      <ButtonLink href={result.url} download={result.name} variant="primary">
-        Download {result.name}
-      </ButtonLink>
-    </p>
-  );
-}
-
-const pdfEditor = appConfig.editors.find(({ name }) => name === "PDF Editor");
-
-/** The way to the full PDF editor, for anything more. */
-export function EditorLink() {
-  if (!pdfEditor) return null;
-  return (
-    <p className="app-pdf-editor-link">
-      Need more? The <a href={pdfEditor.url}>{pdfEditor.name}</a> also reorders and inserts pages,
-      shows them as you work, and opens password-protected PDFs.
-    </p>
-  );
 }

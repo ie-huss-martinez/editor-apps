@@ -14,6 +14,19 @@ describe("mergePages", () => {
       { source: "b", pageIndex: 0 },
     ]);
   });
+
+  it("turns each page of a turned file more, and leaves the others", () => {
+    expect(
+      mergePages([
+        { id: "a", pageCount: 2, turn: 90 },
+        { id: "b", pageCount: 1, turn: 0 },
+      ]),
+    ).toEqual([
+      { source: "a", pageIndex: 0, rotation: 90 },
+      { source: "a", pageIndex: 1, rotation: 90 },
+      { source: "b", pageIndex: 0 },
+    ]);
+  });
 });
 
 describe("moveItem", () => {

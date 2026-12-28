@@ -1,5 +1,6 @@
 ---
 import { appConfig } from "../app.config.ts";
+import { EDITOR_ICONS, FALLBACK_ICON, TOOL_ICONS } from "../catalog/icons.tsx";
 import { CATEGORIES, searchText, toolPath, toolsIn } from "../catalog/tools.ts";
 import Base from "../layouts/Base.astro";
 
@@ -29,14 +30,20 @@ const groups = CATEGORIES.map(({ id, name }) => ({ id, name, tools: toolsIn(id) 
       <section class="app-tool-group" aria-labelledby={`app-group-${id}`}>
         <h2 id={`app-group-${id}`}>{name}</h2>
         <ul class="app-tool-list">
-          {tools.map((tool) => (
-            <li data-search={searchText(tool)}>
-              <a class="app-tool-card" href={toolPath(tool.slug)}>
-                <span class="app-tool-card-name">{tool.name}</span>
-                <span class="app-tool-card-line">{tool.line}</span>
-              </a>
-            </li>
-          ))}
+          {tools.map((tool) => {
+            const Icon = TOOL_ICONS[tool.slug] ?? FALLBACK_ICON;
+            return (
+              <li data-search={searchText(tool)}>
+                <a class="app-tool-card" href={toolPath(tool.slug)}>
+                  <span class={`app-tool-icon app-tool-icon-${id}`}>
+                    <Icon />
+                  </span>
+                  <span class="app-tool-card-name">{tool.name}</span>
+                  <span class="app-tool-card-line">{tool.line}</span>
+                </a>
+              </li>
+            );
+          })}
         </ul>
       </section>
     ))
@@ -45,14 +52,20 @@ const groups = CATEGORIES.map(({ id, name }) => ({ id, name, tools: toolsIn(id) 
     <h2 id="app-group-editors">Editors</h2>
     <ul class="app-tool-list">
       {
-        appConfig.editors.map((editor) => (
-          <li data-search={`${editor.name} ${editor.line} editor`.toLowerCase()}>
-            <a class="app-tool-card" href={editor.url}>
-              <span class="app-tool-card-name">{editor.name}</span>
-              <span class="app-tool-card-line">{editor.line}</span>
-            </a>
-          </li>
-        ))
+        appConfig.editors.map((editor) => {
+          const Icon = EDITOR_ICONS[editor.name] ?? FALLBACK_ICON;
+          return (
+            <li data-search={`${editor.name} ${editor.line} editor`.toLowerCase()}>
+              <a class="app-tool-card" href={editor.url}>
+                <span class="app-tool-icon app-tool-icon-editors">
+                  <Icon />
+                </span>
+                <span class="app-tool-card-name">{editor.name}</span>
+                <span class="app-tool-card-line">{editor.line}</span>
+              </a>
+            </li>
+          );
+        })
       }
     </ul>
   </section>

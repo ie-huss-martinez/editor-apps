@@ -18,11 +18,14 @@ if (!Component)
 ---
 
 <Base title={`${tool.name} | ${appConfig.title}`} description={`${tool.line} Free, in your browser: nothing is uploaded.`}>
-  <nav class="app-breadcrumb" aria-label="Breadcrumb">
-    <a href="/">All tools</a>
-  </nav>
-  <h1>{tool.name}</h1>
-  <p class="app-lede">{tool.line}</p>
+  <div class={`app-tool-page app-tool-page-${tool.category}`}>
+  <div class="app-tool-head">
+    <nav class="app-breadcrumb" aria-label="Breadcrumb">
+      <a href="/">All tools</a>
+    </nav>
+    <h1>{tool.name}</h1>
+    <p class="app-lede">{tool.line}</p>
+  </div>
   <noscript>
     <p class="app-tool-error">This tool runs in your browser, so it needs JavaScript turned on.</p>
   </noscript>
@@ -31,6 +34,7 @@ if (!Component)
     <Component />
   </div>
   <p class="app-tool-about">{tool.about}</p>
+  </div>
 </Base>
 
 <script src="../../mount.ts"></script>

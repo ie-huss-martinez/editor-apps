@@ -16,5 +16,6 @@ Significant decisions about this repository, one per file. An accepted record's 
 | [0010](0010-editor-preferences-and-the-page-theme.md) | Editor preferences kept on the device, and the page's theme before first paint |
 | [0011](0011-the-ad-slot-in-the-editors-column.md) | The ad slot in the editor's properties column |
 | [0013](0013-a-site-of-browser-tools-on-the-apex-domain.md) | A site of browser tools on the apex domain, built with Astro |
+| [0014](0014-the-hub-pdf-tools-flow-and-canvas-thumbnails.md) | The hub's PDF tools: a grid-and-panel flow, with thumbnails drawn on a canvas |
 
 Each record has a status, a date, the context, the decision, the alternatives considered and the consequences.

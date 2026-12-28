@@ -4,9 +4,12 @@ import {
   byteLength,
   describePages,
   fitBytes,
+  listedPages,
   outputName,
   pageCountText,
   parsePageList,
+  togglePageInList,
+  turnBy,
 } from "./pages.ts";
 
 describe("parsePageList", () => {
@@ -72,6 +75,34 @@ describe("describePages", () => {
     expect(describePages([1, 2, 3, 7, 9, 10])).toBe("1-3, 7, 9-10");
     expect(describePages([4])).toBe("4");
     expect(describePages([])).toBe("");
+  });
+});
+
+describe("listedPages and togglePageInList", () => {
+  it("reads the pages a typed list names, none while it doesn't read", () => {
+    expect([...listedPages("1-2, 5", 5)]).toEqual([1, 2, 5]);
+    expect(listedPages("", 5).size).toBe(0);
+    expect(listedPages("2-9", 5).size).toBe(0);
+  });
+
+  it("adds a page that isn't listed, and takes out one that is, in order", () => {
+    expect(togglePageInList("1, 3", 5, 2)).toBe("1-3");
+    expect(togglePageInList("1-3", 5, 2)).toBe("1, 3");
+    expect(togglePageInList("", 5, 4)).toBe("4");
+    expect(togglePageInList("4", 5, 4)).toBe("");
+  });
+
+  it("starts the list again from the page when it doesn't read", () => {
+    expect(togglePageInList("1-x", 5, 3)).toBe("3");
+  });
+});
+
+describe("turnBy", () => {
+  it("turns clockwise or back, within a full turn", () => {
+    expect(turnBy(0, 90)).toBe(90);
+    expect(turnBy(270, 90)).toBe(0);
+    expect(turnBy(0, -90)).toBe(270);
+    expect(turnBy(90, -180)).toBe(270);
   });
 });
 

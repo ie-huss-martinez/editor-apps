@@ -1,17 +1,30 @@
 import { describe, expect, it } from "vitest";
-import { rotatePages } from "./logic.ts";
+import { rotatePages, turnedCount } from "./logic.ts";
 
 describe("rotatePages", () => {
-  it("turns the pages listed and keeps the others, in order", () => {
-    expect(rotatePages("a", 3, [2], "right")).toEqual([
+  it("turns each page by its own turn and keeps the others, in order", () => {
+    expect(rotatePages("a", [0, 90, 0], 3)).toEqual([
       { source: "a", pageIndex: 0 },
       { source: "a", pageIndex: 1, rotation: 90 },
       { source: "a", pageIndex: 2 },
     ]);
   });
 
-  it("turns left as three quarter turns clockwise, and upside down as a half turn", () => {
-    expect(rotatePages("a", 1, [1], "left")[0]?.rotation).toBe(270);
-    expect(rotatePages("a", 1, [1], "half")[0]?.rotation).toBe(180);
+  it("carries a page's turn to the SDK as the clockwise degrees", () => {
+    expect(rotatePages("a", [270, 180], 2).map(({ rotation }) => rotation)).toEqual([270, 180]);
+  });
+
+  it("leaves a page with no turn as it is", () => {
+    expect(rotatePages("a", [90], 2)).toEqual([
+      { source: "a", pageIndex: 0, rotation: 90 },
+      { source: "a", pageIndex: 1 },
+    ]);
+  });
+});
+
+describe("turnedCount", () => {
+  it("counts the pages that turn", () => {
+    expect(turnedCount([0, 90, 0, 270])).toBe(2);
+    expect(turnedCount([])).toBe(0);
   });
 });

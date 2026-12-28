@@ -4,13 +4,20 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import MergePdf from "./Tool.tsx";
 
+/** The names of the files whose thumbnails were released. */
+const released: string[] = [];
+
 /** The merge's build, held until a test lets it finish. */
 let releaseBuild: (blob: Blob) => void = () => undefined;
 
 // A PDF of one page per file, without the SDK: the list is what's under test.
 vi.mock("../pdf/sdk.ts", () => ({
   checkFileCount: () => undefined,
-  openPdf: async (file: File) => ({ file, pageCount: 1 }),
+  openPdf: async (file: File) => ({
+    file,
+    pageCount: 1,
+    thumbs: { render: async () => undefined, release: () => released.push(file.name) },
+  }),
   buildPdf: () =>
     new Promise<Blob>((resolve) => {
       releaseBuild = resolve;
@@ -25,6 +32,7 @@ let container: HTMLElement;
 let root: Root;
 
 beforeEach(() => {
+  released.length = 0;
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -50,68 +58,96 @@ async function add(...names: string[]) {
   });
 }
 
-/** The listed files' names, in order, with the selected one marked `*`. */
+/** The listed files' names, in order. */
 function listed(): string[] {
-  return [...container.querySelectorAll<HTMLElement>('[data-hm-cell="item"]')].map((cell) => {
-    const row = cell.closest('[role="row"]') ?? cell;
-    const name = cell.querySelector(".app-pdf-file-name")?.textContent ?? "";
-    return row.getAttribute("aria-selected") === "true" ? `${name}*` : name;
-  });
+  return [...container.querySelectorAll(".app-pdf-card-name")].map(
+    (name) => name.textContent ?? "",
+  );
 }
 
-/** Presses a key on a listed file, as the list's keyboard does. */
-async function press(name: string, key: string, init: KeyboardEventInit = {}) {
-  const cell = [...container.querySelectorAll<HTMLElement>('[data-hm-cell="item"]')].find(
-    (candidate) => candidate.textContent?.includes(name),
+function card(name: string): HTMLElement {
+  const found = [...container.querySelectorAll<HTMLElement>("[data-card-id]")].find((candidate) =>
+    candidate.textContent?.includes(name),
   );
-  if (!cell) throw new Error(`${name} isn't listed.`);
+  if (!found) throw new Error(`${name} isn't listed.`);
+  return found;
+}
+
+/** Presses a key on a listed file's card, as the grid's keyboard does. */
+async function press(name: string, key: string, init: KeyboardEventInit = {}) {
   await act(async () => {
-    cell.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, ...init }));
+    card(name).dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, ...init }));
   });
 }
 
 function button(name: RegExp): HTMLButtonElement {
   const found = [...container.querySelectorAll("button")].find((candidate) =>
-    name.test(candidate.textContent ?? ""),
+    name.test(candidate.getAttribute("aria-label") ?? candidate.textContent ?? ""),
   );
   if (!found) throw new Error(`No button ${name}.`);
   return found;
 }
 
-describe("Merge PDF's list", () => {
-  it("selects the next file when the selected one is removed with Delete", async () => {
+describe("Merge PDF's grid", () => {
+  it("removes a file with Delete, moves focus to the next card and frees the file's thumbnails", async () => {
     await add("a.pdf", "b.pdf", "c.pdf");
-    expect(listed()).toEqual(["a.pdf*", "b.pdf", "c.pdf"]);
+    expect(listed()).toEqual(["a.pdf", "b.pdf", "c.pdf"]);
     await press("a.pdf", "Delete");
-    expect(listed()).toEqual(["b.pdf*", "c.pdf"]);
+    expect(listed()).toEqual(["b.pdf", "c.pdf"]);
+    expect(released).toEqual(["a.pdf"]);
+    expect(document.activeElement).toBe(card("b.pdf"));
   });
 
-  it("selects a file added after the last one was removed with Delete", async () => {
+  it("goes back to choosing files once the last one is removed, and lists a file added then", async () => {
     await add("a.pdf");
     await press("a.pdf", "Delete");
     expect(listed()).toEqual([]);
+    expect(container.querySelector('input[type="file"]')).not.toBeNull();
     await add("b.pdf");
-    expect(listed()).toEqual(["b.pdf*"]);
+    expect(listed()).toEqual(["b.pdf"]);
   });
 
-  it("removes with the Remove button the same way", async () => {
+  it("removes with a card's Remove button the same way", async () => {
     await add("a.pdf", "b.pdf");
-    await act(async () => button(/^Remove$/).click());
-    expect(listed()).toEqual(["b.pdf*"]);
+    await act(async () => button(/^Remove a\.pdf$/).click());
+    expect(listed()).toEqual(["b.pdf"]);
+  });
+
+  it("moves a file with Alt and the arrow keys, and says so", async () => {
+    await add("a.pdf", "b.pdf", "c.pdf");
+    await press("a.pdf", "ArrowRight", { altKey: true });
+    expect(listed()).toEqual(["b.pdf", "a.pdf", "c.pdf"]);
+    expect(container.textContent).toContain("a.pdf moved to position 2 of 3.");
+    await press("a.pdf", "ArrowLeft", { altKey: true });
+    expect(listed()).toEqual(["a.pdf", "b.pdf", "c.pdf"]);
+  });
+
+  it("turns a file with its buttons, without moving it", async () => {
+    await add("a.pdf", "b.pdf");
+    await act(async () => button(/^Turn b\.pdf right$/).click());
+    expect(listed()).toEqual(["a.pdf", "b.pdf"]);
   });
 
   it("doesn't change while the merge runs, by key or by button", async () => {
     await add("a.pdf", "b.pdf");
-    await act(async () => button(/^Merge 2 PDFs$/).click());
-    expect(button(/^Merge 2 PDFs$/).disabled).toBe(true);
+    await act(async () => button(/^Merge PDF$/).click());
+    expect(button(/^Merge PDF$/).disabled).toBe(true);
 
-    await press("a.pdf", "ArrowDown", { altKey: true });
+    await press("a.pdf", "ArrowRight", { altKey: true });
     await press("a.pdf", "Delete");
-    expect(listed()).toEqual(["a.pdf*", "b.pdf"]);
+    expect(listed()).toEqual(["a.pdf", "b.pdf"]);
 
-    // Once it's done, the list can change again.
+    // Once it's done, the grid can change again: back to editing.
     await act(async () => releaseBuild(new Blob(["%PDF-"])));
-    await press("a.pdf", "ArrowDown", { altKey: true });
-    expect(listed().map((name) => name.replace("*", ""))).toEqual(["b.pdf", "a.pdf"]);
+    await act(async () => button(/^Back to editing$/).click());
+    await press("a.pdf", "ArrowRight", { altKey: true });
+    expect(listed()).toEqual(["b.pdf", "a.pdf"]);
+  });
+
+  it("frees every file's thumbnails when the tool goes", async () => {
+    await add("a.pdf", "b.pdf");
+    act(() => root.unmount());
+    expect(released.sort()).toEqual(["a.pdf", "b.pdf"]);
+    root = createRoot(container);
   });
 });

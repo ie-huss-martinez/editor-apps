@@ -1,28 +1,22 @@
-import type { PdfBuildPage, PdfRotation } from "@hussmartinez/pdf-sdk";
-
-export type Turn = "right" | "left" | "half";
-
-/** Each turn, as the clockwise degrees the SDK adds to a page's rotation. */
-export const TURN_ANGLES: Readonly<Record<Turn, PdfRotation>> = {
-  right: 90,
-  left: 270,
-  half: 180,
-};
+import type { PdfBuildPage } from "@hussmartinez/pdf-sdk";
+import type { Turn } from "../pdf/pages.ts";
 
 /**
- * Every page of the source, in order, with `turn` added to those listed,
- * numbered from 1. Pages not listed keep their rotation.
+ * Every page of the source, in order, each turned by its own entry of
+ * `turns` more than it already is, or left as it is for `0` or no entry.
  */
 export function rotatePages(
   source: string,
+  turns: readonly Turn[],
   pageCount: number,
-  pages: readonly number[],
-  turn: Turn,
 ): PdfBuildPage[] {
-  const turned = new Set(pages);
-  return Array.from({ length: pageCount }, (_, pageIndex) =>
-    turned.has(pageIndex + 1)
-      ? { source, pageIndex, rotation: TURN_ANGLES[turn] }
-      : { source, pageIndex },
-  );
+  return Array.from({ length: pageCount }, (_, pageIndex) => {
+    const rotation = turns[pageIndex] ?? 0;
+    return rotation === 0 ? { source, pageIndex } : { source, pageIndex, rotation };
+  });
+}
+
+/** How many of the turns turn a page. */
+export function turnedCount(turns: readonly Turn[]): number {
+  return turns.filter((turn) => turn !== 0).length;
 }
