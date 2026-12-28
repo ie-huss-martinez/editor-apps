@@ -76,6 +76,31 @@ export function describePages(pages: readonly number[]): string {
   return runs.join(", ");
 }
 
+/** The pages a typed list names, or none while it doesn't read as a list. */
+export function listedPages(text: string, pageCount: number): ReadonlySet<number> {
+  const list = parsePageList(text, pageCount);
+  return new Set(list.ok ? list.pages : []);
+}
+
+/**
+ * The typed list with `page` added if it wasn't in it, or taken out if it
+ * was, written as {@link describePages} does. A list that doesn't read is
+ * started again from the page.
+ */
+export function togglePageInList(text: string, pageCount: number, page: number): string {
+  const pages = new Set(listedPages(text, pageCount));
+  if (!pages.delete(page)) pages.add(page);
+  return describePages([...pages].sort((a, b) => a - b));
+}
+
+/** How far a page or file is turned clockwise, in degrees. */
+export type Turn = 0 | 90 | 180 | 270;
+
+/** `turn` turned by `degrees` more, a multiple of 90, forward or back. */
+export function turnBy(turn: Turn, degrees: number): Turn {
+  return ((((turn + degrees) % 360) + 360) % 360) as Turn;
+}
+
 /** "1 page", "12 pages". */
 export function pageCountText(count: number): string {
   return `${count.toLocaleString("en")} ${count === 1 ? "page" : "pages"}`;

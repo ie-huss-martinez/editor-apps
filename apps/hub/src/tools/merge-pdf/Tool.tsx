@@ -1,22 +1,36 @@
-import { Button, ReorderableList, ReorderableListItem } from "@hussmartinez/ui/react";
-import { useRef, useState } from "react";
-import { pageCountText } from "../pdf/pages.ts";
+import { IconButton, RotateLeftIcon, RotateRightIcon } from "@hussmartinez/ui/react";
+import { useEffect, useRef, useState } from "react";
+import { PdfAddMore, PdfFlow, PdfPrimaryAction } from "../pdf/flow.tsx";
+import { PdfCard, PdfGrid } from "../pdf/grid.tsx";
+import { pageCountText, type Turn, turnBy } from "../pdf/pages.ts";
 import type { OpenedPdf } from "../pdf/sdk.ts";
-import { EditorLink, PdfDropZone, ToolError, usePdfWork, WorkStatus } from "../pdf/ui.tsx";
-import { MERGED_NAME, mergePages, moveItem, selectionAfterRemoval } from "./logic.ts";
+import { PdfThumb } from "../pdf/thumb.tsx";
+import { ToolError, usePdfWork } from "../pdf/ui.tsx";
+import { MERGED_NAME, mergePages, moveItem } from "./logic.ts";
 
 interface Item {
   readonly id: string;
   readonly pdf: OpenedPdf;
+  readonly turn: Turn;
 }
 
 export default function MergePdf() {
   const work = usePdfWork();
   const [items, setItems] = useState<readonly Item[]>([]);
-  const [selected, setSelected] = useState<string | null>(null);
   const nextId = useRef(0);
   const busy = work.busy !== undefined;
-  const selectedIndex = items.findIndex(({ id }) => id === selected);
+
+  // The files still listed when the tool goes free their thumbnails' documents.
+  const listed = useRef(items);
+  useEffect(() => {
+    listed.current = items;
+  }, [items]);
+  useEffect(
+    () => () => {
+      for (const { pdf } of listed.current) pdf.thumbs.release();
+    },
+    [],
+  );
 
   function add(files: File[]) {
     void work
@@ -25,7 +39,11 @@ export default function MergePdf() {
         const opened: Item[] = [];
         for (const file of files) {
           try {
-            opened.push({ id: `f${nextId.current++}`, pdf: await sdk.openPdf(file, signal) });
+            opened.push({
+              id: `f${nextId.current++}`,
+              pdf: await sdk.openPdf(file, signal),
+              turn: 0,
+            });
           } catch (error) {
             // Name the file that failed, as text only.
             if (signal.aborted) throw error;
@@ -35,15 +53,13 @@ export default function MergePdf() {
         return opened;
       })
       .then((opened) => {
-        if (!opened) return;
-        setItems((current) => [...current, ...opened]);
-        setSelected((current) => current ?? opened[0]?.id ?? null);
+        if (opened) setItems((current) => [...current, ...opened]);
       });
   }
 
   // The list doesn't change while files are read or merged: the work uses
-  // the list as it was when it started. The list's keys and the buttons
-  // both come here.
+  // the list as it was when it started. The grid's keys, buttons and
+  // dragging all come here.
   function move(id: string, to: number) {
     if (busy) return;
     setItems((current) =>
@@ -57,12 +73,25 @@ export default function MergePdf() {
 
   function remove(id: string) {
     if (busy) return;
-    setSelected(selectionAfterRemoval(items, id, selected));
+    items.find((item) => item.id === id)?.pdf.thumbs.release();
     setItems((current) => current.filter((item) => item.id !== id));
   }
 
+  function turn(id: string, degrees: number) {
+    if (busy) return;
+    setItems((current) =>
+      current.map((item) =>
+        item.id === id ? { ...item, turn: turnBy(item.turn, degrees) } : item,
+      ),
+    );
+  }
+
   function merge() {
-    const sources = items.map(({ id, pdf }) => ({ id, pageCount: pdf.pageCount }));
+    const sources = items.map(({ id, pdf, turn: turned }) => ({
+      id,
+      pageCount: pdf.pageCount,
+      turn: turned,
+    }));
     const files = Object.fromEntries(items.map(({ id, pdf }) => [id, pdf.file]));
     const pages = mergePages(sources);
     void work
@@ -74,62 +103,73 @@ export default function MergePdf() {
       });
   }
 
+  const nameOf = (id: string) => items.find((item) => item.id === id)?.pdf.file.name ?? "File";
+
   return (
-    <div className="app-tool-form">
-      <PdfDropZone work={work} multiple onFiles={add} />
-      {items.length > 0 && (
+    <PdfFlow
+      slug="merge-pdf"
+      work={work}
+      multiple
+      hasFiles={items.length > 0}
+      onFiles={add}
+      panelTitle="Merge PDF"
+      grid={
+        <PdfGrid
+          label="PDFs to merge, in order"
+          hint="Arrow keys move between the files. Alt with an arrow key moves the file. Delete removes it."
+          ids={items.map(({ id }) => id)}
+          nameOf={nameOf}
+          onMove={move}
+          onRemove={remove}
+          disabled={busy}
+        >
+          {items.map(({ id, pdf, turn: turned }) => (
+            <PdfCard
+              key={id}
+              id={id}
+              label={`${pdf.file.name}, ${pageCountText(pdf.pageCount)}`}
+              name={pdf.file.name}
+              thumb={<PdfThumb thumbs={pdf.thumbs} pageIndex={0} rotation={turned} />}
+              caption={pdf.file.name}
+              detail={pageCountText(pdf.pageCount)}
+              actions={(tabIndex) => (
+                <>
+                  <IconButton
+                    label={`Turn ${pdf.file.name} left`}
+                    icon={<RotateLeftIcon />}
+                    size="small"
+                    variant="quiet"
+                    tabIndex={tabIndex}
+                    disabled={busy}
+                    onClick={() => turn(id, -90)}
+                  />
+                  <IconButton
+                    label={`Turn ${pdf.file.name} right`}
+                    icon={<RotateRightIcon />}
+                    size="small"
+                    variant="quiet"
+                    tabIndex={tabIndex}
+                    disabled={busy}
+                    onClick={() => turn(id, 90)}
+                  />
+                </>
+              )}
+            />
+          ))}
+        </PdfGrid>
+      }
+      panel={
         <>
-          <ReorderableList
-            label="PDFs to merge, in order"
-            selectedId={selected}
-            onSelectedChange={setSelected}
-            onMove={move}
-            onRemove={remove}
-          >
-            {items.map(({ id, pdf }) => (
-              <ReorderableListItem
-                key={id}
-                id={id}
-                label={`${pdf.file.name}, ${pageCountText(pdf.pageCount)}`}
-              >
-                <span className="app-pdf-file-name">{pdf.file.name}</span>{" "}
-                <span className="app-pdf-file-pages">{pageCountText(pdf.pageCount)}</span>
-              </ReorderableListItem>
-            ))}
-          </ReorderableList>
-          <div className="app-pdf-actions">
-            <Button
-              aria-keyshortcuts="Alt+ArrowUp"
-              disabled={busy || selectedIndex <= 0}
-              onClick={() => selected && move(selected, selectedIndex - 1)}
-            >
-              Move up
-            </Button>
-            <Button
-              aria-keyshortcuts="Alt+ArrowDown"
-              disabled={busy || selectedIndex < 0 || selectedIndex >= items.length - 1}
-              onClick={() => selected && move(selected, selectedIndex + 1)}
-            >
-              Move down
-            </Button>
-            <Button
-              aria-keyshortcuts="Delete"
-              disabled={busy || selectedIndex < 0}
-              onClick={() => selected && remove(selected)}
-            >
-              Remove
-            </Button>
-          </div>
-          <div className="app-pdf-actions">
-            <Button variant="primary" onClick={merge} disabled={busy || items.length < 2}>
-              Merge {items.length} PDFs
-            </Button>
-          </div>
+          <p className="app-tool-hint">
+            Put the PDFs in the order you want: drag them, or use the arrow buttons.
+          </p>
+          <PdfAddMore work={work} multiple onFiles={add} />
+          <PdfPrimaryAction onClick={merge} disabled={busy || items.length < 2}>
+            Merge PDF
+          </PdfPrimaryAction>
           {items.length < 2 && <p className="app-tool-hint">Add at least one more PDF to merge.</p>}
         </>
-      )}
-      <WorkStatus work={work} />
-      <EditorLink />
-    </div>
+      }
+    />
   );
 }

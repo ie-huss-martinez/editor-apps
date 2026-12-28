@@ -192,7 +192,6 @@ input:focus-visible {
 }
 
 .app-pdf-file-pages,
-.app-pdf-editor-link,
 .app-file-details,
 .app-tool-editor-link {
   color: var(--hm-color-text-muted);
@@ -206,8 +205,6 @@ input:focus-visible {
   gap: var(--hm-gap-normal);
 }
 
-.app-pdf-download,
-.app-pdf-editor-link,
 .app-tool-download,
 .app-tool-editor-link {
   margin: 0;
@@ -295,4 +292,372 @@ input:focus-visible {
       minmax(min(100%, calc(var(--hm-sidebar-width) / 2)), 1fr)
     );
   gap: var(--hm-gap-normal);
+}
+
+/*
+ * The home page's tool cards: an icon tile in the category's colour from
+ * ui's palette, the name and the line. The tile's text and background come
+ * from one colour, so each category reads the same in light and dark.
+ */
+.app-tool-icon {
+  --hm-icon-size: var(--hm-space-6);
+  --hm-tool-color: var(--hm-gray-700);
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--hm-space-9);
+  block-size: var(--hm-space-9);
+  border-radius: var(--hm-radius-surface);
+  background: color-mix(in srgb, var(--hm-tool-color) 14%, var(--hm-color-surface));
+  color: var(--hm-tool-color);
+}
+
+.app-tool-icon-pdf {
+  --hm-tool-color: var(--hm-blue-700);
+}
+
+.app-tool-icon-images {
+  --hm-tool-color: var(--hm-green-700);
+}
+
+.app-tool-icon-audio {
+  --hm-tool-color: var(--hm-amber-800);
+}
+
+.app-tool-icon-video {
+  --hm-tool-color: var(--hm-red-700);
+}
+
+.app-tool-icon-developer,
+.app-tool-icon-editors {
+  --hm-tool-color: var(--hm-gray-700);
+}
+
+@media (prefers-color-scheme: dark) {
+  .app-tool-icon {
+    --hm-tool-color: var(--hm-gray-300);
+  }
+
+  .app-tool-icon-pdf {
+    --hm-tool-color: var(--hm-blue-300);
+  }
+
+  .app-tool-icon-images {
+    --hm-tool-color: var(--hm-green-300);
+  }
+
+  .app-tool-icon-audio {
+    --hm-tool-color: var(--hm-amber-300);
+  }
+
+  .app-tool-icon-video {
+    --hm-tool-color: var(--hm-red-300);
+  }
+
+  .app-tool-icon-developer,
+  .app-tool-icon-editors {
+    --hm-tool-color: var(--hm-gray-300);
+  }
+}
+
+.app-tool-card {
+  align-content: start;
+  justify-items: start;
+  transition: border-color var(--hm-duration-fast) var(--hm-easing-standard);
+}
+
+.app-tool-card:focus-visible {
+  outline: var(--hm-focus-ring);
+  outline-offset: var(--hm-focus-ring-offset);
+}
+
+.app-tool-card:hover .app-tool-icon {
+  background: color-mix(in srgb, var(--hm-tool-color) 24%, var(--hm-color-surface));
+}
+
+/* A PDF tool's page opens centred, like the screen it leads to. */
+.app-tool-page-pdf .app-tool-head {
+  text-align: center;
+}
+
+/*
+ * The PDF tools' flow (src/tools/pdf): the empty state, the workspace of a
+ * grid and a panel, and the result.
+ */
+.app-pdf-flow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* The whole area takes dropped files; one big button chooses them. */
+.app-pdf-drop {
+  display: grid;
+  gap: var(--hm-gap-normal);
+  place-content: center;
+  justify-items: center;
+  /* stylelint-disable-next-line hm/no-literal-values -- room to drop a file on, about half a window at its tallest. */
+  min-block-size: min(50dvh, 24rem);
+  box-sizing: border-box;
+  padding: var(--hm-inset-loose);
+  border: var(--hm-border-width-2) dashed var(--hm-color-border-strong);
+  border-radius: var(--hm-radius-surface);
+  background: var(--hm-color-surface);
+  text-align: center;
+}
+
+.app-pdf-drop[data-hm-dragging] {
+  border-color: var(--hm-color-accent);
+  background: var(--hm-color-accent-subtle);
+}
+
+.app-pdf-drop-button,
+.app-pdf-primary {
+  min-block-size: var(--hm-space-9);
+  font-size: var(--hm-font-size-title);
+}
+
+.app-pdf-drop-button {
+  padding-inline: var(--hm-space-9);
+}
+
+.app-pdf-drop-hint {
+  color: var(--hm-color-text-muted);
+}
+
+/* The workspace: the grid beside the panel, which wraps below it when narrow. */
+.app-pdf-workspace {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hm-gap-loose);
+  align-items: flex-start;
+}
+
+.app-pdf-grid-area {
+  flex: 1 1 calc(var(--hm-sidebar-width) * 1.5);
+  min-inline-size: 0;
+}
+
+.app-pdf-panel {
+  position: sticky;
+  inset-block-start: var(--hm-inset-normal);
+  display: grid;
+  flex: 1 1 var(--hm-sidebar-width);
+  gap: var(--hm-gap-normal);
+  box-sizing: border-box;
+  max-inline-size: var(--hm-sidebar-width);
+  padding: var(--hm-inset-loose);
+  border: var(--hm-border-width) solid var(--hm-color-border);
+  border-radius: var(--hm-radius-surface);
+  background: var(--hm-color-surface);
+}
+
+.app-pdf-panel-title,
+.app-pdf-result-title,
+.app-pdf-continue-title {
+  margin: 0;
+}
+
+.app-pdf-panel-title:focus,
+.app-pdf-result-title:focus {
+  outline: none;
+}
+
+.app-pdf-primary {
+  inline-size: 100%;
+}
+
+.app-pdf-add {
+  display: grid;
+  gap: var(--hm-gap-tight);
+  justify-items: stretch;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: center;
+}
+
+.app-pdf-add[data-hm-dragging] {
+  outline: var(--hm-border-width-2) dashed var(--hm-color-accent);
+  outline-offset: var(--hm-focus-ring-offset);
+}
+
+/* The grid of cards, one per file or page. */
+.app-pdf-grid {
+  display: grid;
+  grid-template-columns: repeat(
+      auto-fill,
+      minmax(min(100%, calc(var(--hm-sidebar-width) / 2)), 1fr)
+    );
+  gap: var(--hm-gap-loose);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.app-pdf-item {
+  display: grid;
+  min-inline-size: 0;
+}
+
+.app-pdf-card {
+  position: relative;
+  display: grid;
+  gap: var(--hm-gap-tight);
+  justify-items: center;
+  align-content: start;
+  box-sizing: border-box;
+  inline-size: 100%;
+  padding: var(--hm-inset-normal);
+  border: var(--hm-border-width) solid var(--hm-color-border);
+  border-radius: var(--hm-radius-surface);
+  background: var(--hm-color-surface);
+  color: var(--hm-color-text);
+  font: inherit;
+  text-align: center;
+}
+
+button.app-pdf-card {
+  cursor: pointer;
+}
+
+.app-pdf-card:hover {
+  border-color: var(--hm-color-accent);
+}
+
+.app-pdf-card:focus-visible {
+  outline: var(--hm-focus-ring);
+  outline-offset: var(--hm-focus-ring-offset);
+}
+
+.app-pdf-card-on {
+  border-color: var(--hm-color-accent);
+  background: var(--hm-color-accent-subtle);
+}
+
+.app-pdf-card-delete.app-pdf-card-on {
+  border-color: var(--hm-color-danger);
+  background: var(--hm-color-danger-subtle);
+}
+
+.app-pdf-card-dragging {
+  opacity: var(--hm-opacity-disabled);
+}
+
+.app-pdf-card-name {
+  max-inline-size: 100%;
+  font-weight: var(--hm-font-weight-strong);
+  overflow-wrap: anywhere;
+}
+
+.app-pdf-card-detail {
+  color: var(--hm-color-text-muted);
+  font-size: var(--hm-font-size-small);
+}
+
+/* The picture's frame keeps its size while the page is drawn, so the grid doesn't jump. */
+.app-pdf-thumb {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  inline-size: 100%;
+  /* stylelint-disable-next-line hm/no-literal-values -- a little more than the thumbnail's height of 188 pixels (sdk.ts's THUMB_HEIGHT). */
+  block-size: 12rem;
+  border-radius: var(--hm-radius-control);
+  background: var(--hm-color-surface-sunken);
+}
+
+.app-pdf-thumb-canvas {
+  max-inline-size: 100%;
+  box-shadow: var(--hm-shadow-raised);
+}
+
+/* A card's buttons appear on hover and focus, and stay in view on a touch screen. */
+.app-pdf-card-actions {
+  position: absolute;
+  inset-block-start: var(--hm-space-2);
+  inset-inline: var(--hm-space-2);
+  z-index: var(--hm-z-raised);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  border-radius: var(--hm-radius-control);
+  background: var(--hm-color-surface-glass);
+  opacity: 0;
+}
+
+.app-pdf-card:hover .app-pdf-card-actions,
+.app-pdf-card:focus-within .app-pdf-card-actions {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .app-pdf-card-actions {
+    opacity: 1;
+  }
+}
+
+/* The result. */
+.app-pdf-result {
+  display: grid;
+  gap: var(--hm-gap-normal);
+  justify-items: center;
+  text-align: center;
+}
+
+.app-pdf-result-details {
+  margin: 0;
+  color: var(--hm-color-text-muted);
+}
+
+.app-pdf-result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hm-gap-normal);
+  align-items: center;
+  justify-content: center;
+}
+
+.app-pdf-result .app-pdf-primary {
+  inline-size: auto;
+  padding-inline: var(--hm-space-9);
+}
+
+.app-pdf-continue-title {
+  margin-block-start: var(--hm-space-6);
+}
+
+.app-pdf-continue {
+  display: grid;
+  grid-template-columns: repeat(
+      auto-fill,
+      minmax(min(100%, calc(var(--hm-sidebar-width) * 0.75)), 1fr)
+    );
+  gap: var(--hm-gap-normal);
+  inline-size: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: start;
+}
+
+.app-pdf-continue-link {
+  display: flex;
+  gap: var(--hm-gap-normal);
+  align-items: center;
+  box-sizing: border-box;
+  block-size: 100%;
+  padding: var(--hm-inset-normal);
+  border: var(--hm-border-width) solid var(--hm-color-border);
+  border-radius: var(--hm-radius-surface);
+  background: var(--hm-color-surface);
+  text-decoration: none;
+}
+
+.app-pdf-continue-link:hover {
+  border-color: var(--hm-color-accent);
+}
+
+.app-pdf-continue-link:focus-visible {
+  outline: var(--hm-focus-ring);
+  outline-offset: var(--hm-focus-ring-offset);
 }
